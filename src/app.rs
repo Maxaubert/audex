@@ -340,19 +340,25 @@ fn show_menu(window: HWND) {
     }
 }
 
-/// Three bars of falling length: a ranked list.
+/// Three bars of falling length (a ranked list), drawn at the tray's own size.
 fn make_icon() -> Result<HICON> {
-    let mut colour = [0u8; 32 * 32 * 4];
-    for (top, width) in [(5usize, 26usize), (13, 19), (21, 12)] {
-        for y in top..top + 6 {
-            for x in 3..3 + width {
-                colour[(y * 32 + x) * 4..][..4].copy_from_slice(&[0x55, 0xb4, 0xff, 0xff]);
+    // SAFETY: returns a number.
+    let size = unsafe { GetSystemMetrics(SM_CXSMICON) }.max(16) as usize;
+    // Measured on a 32 pixel grid and scaled, so every bar lands on whole pixels.
+    let at = |v: usize| (v * size + 16) / 32;
+    let mut colour = vec![0u8; size * size * 4];
+    for (top, width) in [(5, 26), (13, 19), (21, 12)] {
+        for y in at(top)..at(top + 6) {
+            for x in at(3)..at(3 + width) {
+                colour[(y * size + x) * 4..][..4].copy_from_slice(&[0x55, 0xb4, 0xff, 0xff]);
             }
         }
     }
-    let mask = [0u8; 32 * 32 / 8];
-    // SAFETY: both buffers have the size a 32x32 icon needs.
-    unsafe { CreateIcon(None, 32, 32, 1, 32, mask.as_ptr(), colour.as_ptr()) }
+    // One bit per pixel, each row padded to 16 bits.
+    let mask = vec![0u8; size.div_ceil(16) * 2 * size];
+    let side = size as i32;
+    // SAFETY: both buffers have the size an icon of this side needs.
+    unsafe { CreateIcon(None, side, side, 1, 32, mask.as_ptr(), colour.as_ptr()) }
 }
 
 fn tray(window: HWND, action: NOTIFY_ICON_MESSAGE) {

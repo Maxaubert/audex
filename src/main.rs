@@ -10,6 +10,9 @@ mod files;
 use windows::Win32::Foundation::{ERROR_ALREADY_EXISTS, GetLastError};
 use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx};
 use windows::Win32::System::Threading::CreateMutexW;
+use windows::Win32::UI::HiDpi::{
+    DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetProcessDpiAwarenessContext,
+};
 use windows::core::w;
 
 fn main() {
@@ -18,6 +21,9 @@ fn main() {
     // Multithreaded, so COM calls never pump window messages in the middle of a switch.
     // SAFETY: first COM call on this thread.
     unsafe { _ = CoInitializeEx(None, COINIT_MULTITHREADED) };
+    // Without this Windows stretches the menu and icon as a bitmap on scaled screens.
+    // SAFETY: called once, before any window exists.
+    unsafe { _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) };
 
     if has("--list") {
         if let Err(e) = app::report(std::time::Duration::from_secs(2)) {
