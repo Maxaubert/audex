@@ -1,0 +1,16 @@
+# audiodeck-mini
+
+## Build, test, release
+- Lint: `cargo fmt --check` and `cargo clippy --all-targets -- -D warnings`
+- Unit: `cargo test`
+- E2E: none. `audiodeck-mini.exe --list` prints what it would switch and changes nothing.
+- Build: `cargo build --release`   Artifact: `target/release/audiodeck-mini.exe`
+- Known failures to tolerate: none
+- Version source: `Cargo.toml` (bump it in the PR)   Release: release.yml on push to main
+- Install locally: run the built exe (it copies itself to `%LOCALAPPDATA%\audiodeck-mini`). Quit the old one first.
+- Signing: unsigned
+
+## Rules
+- Never enumerate or open HID devices other than the A50 base (`vid_046d&pid_0b1c&mi_08`, found by path string).
+- Never send the base a query for message type `0x12`: the headset went silent on the PC after it (2026-12-19).
+- Spec: `docs/spec-and-plan.md`

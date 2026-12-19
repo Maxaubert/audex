@@ -53,9 +53,9 @@ Switch speakers and microphone by priority, and use as little of the PC as possi
 | Power on | `02-0C-04-00-12-00-00`, then battery with `00` |
 
 - Byte 4 is the message type. `06` = battery: byte 8 is the dock flag, any non-zero value = docked.
-- `12`: byte 6 is `00` when the headset is on and playing from the PC, `05` when docked or off. `01` and `02`
-  were seen while the headset was silent on the PC, so it is probably the PlaySync input. Treat any non-zero
-  value as "not available on this PC". Not documented; G HUB asks for it every 5 s.
+- `12`: byte 6 was `05` when docked or switched off, and `00`, `01` or `02` while the headset was on (a dry
+  run on 2026-12-19 read `02` while it was the device in use). Only `05` counts as away. Not documented.
+  **Never send a query for `12`:** the headset went silent on the PC after it was asked, twice.
 - Battery query: `02 0C 03 00 06 0C`, then zeros to 64 bytes.
 - State unknown (no answer): treat the headset as available, as AudioDeck does.
 
@@ -81,7 +81,7 @@ Devices that are not connected are listed last with "(not connected)".
 
 0. **Prove the headset facts** (needs Max, about 5 minutes):
    - Dock test with Logitech G HUB closed. If the base stays silent, send the battery query every 5 s instead.
-   - Ask the base for its state at start: send the battery query, and try the same query for type `12`.
+   - Ask the base for its state at start: send the battery query. (The type `12` query was tried and dropped, see above.)
      This writes to the device. If `12` does not answer, a headset that is off at startup counts as on until
      it sends a message.
 1. Repo, CI, README.

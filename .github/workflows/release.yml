@@ -1,0 +1,23 @@
+name: Release
+# A push to main releases the version in Cargo.toml, once.
+on:
+  push:
+    branches: [main]
+    paths: ["src/**", "Cargo.toml", "Cargo.lock"]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: cargo test --locked
+      - run: cargo build --release --locked
+      - shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $version = (cargo metadata --no-deps --format-version 1 | ConvertFrom-Json).packages[0].version
+          gh release view "v$version" *> $null
+          if ($LASTEXITCODE -eq 0) { Write-Host "v$version already released"; exit 0 }
+          gh release create "v$version" target/release/audiodeck-mini.exe --target $env:GITHUB_SHA --title "v$version" --generate-notes
