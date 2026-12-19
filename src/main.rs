@@ -1,0 +1,47 @@
+//! audiodeck-mini: switch Windows speakers and microphone by priority.
+#![windows_subsystem = "windows"]
+
+mod a50;
+mod app;
+mod audio;
+mod core;
+mod files;
+
+use windows::Win32::Foundation::{ERROR_ALREADY_EXISTS, GetLastError};
+use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx};
+use windows::Win32::System::Threading::CreateMutexW;
+use windows::core::w;
+
+fn main() {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let has = |flag: &str| args.iter().any(|a| a == flag);
+    // Multithreaded, so COM calls never pump window messages in the middle of a switch.
+    // SAFETY: first COM call on this thread.
+    unsafe { _ = CoInitializeEx(None, COINIT_MULTITHREADED) };
+
+    if has("--list") {
+        if let Err(e) = app::report(std::time::Duration::from_secs(2)) {
+            println!("error: {e}");
+        }
+        return;
+    }
+    // --portable runs from where it is, without installing.
+    if !has("--portable") {
+        match files::install() {
+            Ok(true) => return,
+            Ok(false) => {}
+            Err(e) => files::log(&format!("not installed ({e}); running from here")),
+        }
+    }
+    // SAFETY: a named mutex held until the process ends.
+    let _single = unsafe {
+        let handle = CreateMutexW(None, true, w!("Local\\audiodeck-mini"));
+        if GetLastError() == ERROR_ALREADY_EXISTS {
+            return;
+        }
+        handle
+    };
+    if let Err(e) = app::run() {
+        files::log(&format!("stopped: {e}"));
+    }
+}
