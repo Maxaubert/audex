@@ -6,6 +6,7 @@ use std::io::Write;
 use std::path::PathBuf;
 use windows::Win32::System::Registry::*;
 use windows::Win32::System::SystemInformation::GetLocalTime;
+use windows::Win32::UI::WindowsAndMessaging::{MB_ICONINFORMATION, MB_OK, MessageBoxW};
 use windows::core::{PCWSTR, w};
 
 const NAME: &str = "audiodeck-mini";
@@ -21,6 +22,12 @@ fn folder(variable: &str, name: &str) -> PathBuf {
 pub struct Config {
     #[serde(default)]
     pub entries: Vec<Entry>,
+    /// Taken over from AudioDeck and not yet written to disk.
+    #[serde(skip)]
+    pub imported: bool,
+    /// The file is there but cannot be read now, so it must not be written over.
+    #[serde(skip)]
+    pub read_only: bool,
 }
 
 fn config_path() -> PathBuf {
@@ -29,22 +36,37 @@ fn config_path() -> PathBuf {
 
 /// The saved order; on the first run AudioDeck's order, if it is there.
 pub fn load() -> Config {
+    use std::io::ErrorKind;
+    let bad = |why: String| {
+        // Keep the unreadable file for the user instead of writing over it.
+        log(&format!(
+            "config unreadable ({why}), saved as config.bad.json"
+        ));
+        _ = std::fs::rename(
+            config_path(),
+            config_path().with_file_name("config.bad.json"),
+        );
+        Config::default()
+    };
     match std::fs::read_to_string(config_path()) {
-        Ok(text) => serde_json::from_str(&text).unwrap_or_else(|e| {
-            // Keep the unreadable file for the user instead of writing over it.
-            log(&format!(
-                "config unreadable ({e}), saved as config.bad.json"
-            ));
-            _ = std::fs::rename(
-                config_path(),
-                config_path().with_file_name("config.bad.json"),
-            );
-            Config::default()
-        }),
-        Err(_) => {
+        Ok(text) => serde_json::from_str(&text).unwrap_or_else(|e| bad(e.to_string())),
+        Err(e) if e.kind() == ErrorKind::InvalidData => bad(e.to_string()),
+        Err(e) if e.kind() == ErrorKind::NotFound => {
             let old = std::fs::read_to_string(folder("APPDATA", "audiodeck").join("config.json"));
+            let entries = old.map(|t| import_audiodeck(&t)).unwrap_or_default();
             Config {
-                entries: old.map(|t| import_audiodeck(&t)).unwrap_or_default(),
+                imported: !entries.is_empty(),
+                entries,
+                read_only: false,
+            }
+        }
+        Err(e) => {
+            log(&format!(
+                "config cannot be read, changes are not saved: {e}"
+            ));
+            Config {
+                read_only: true,
+                ..Config::default()
             }
         }
     }
@@ -52,6 +74,9 @@ pub fn load() -> Config {
 
 /// Write beside the file, then swap, so a crash never leaves half a config.
 pub fn save(config: &Config) {
+    if config.read_only {
+        return;
+    }
     let path = config_path();
     let result = (|| -> std::io::Result<()> {
         std::fs::create_dir_all(path.parent().unwrap_or(&path))?;
@@ -142,7 +167,21 @@ pub fn install() -> std::io::Result<bool> {
     }
     let first = !there.exists();
     std::fs::create_dir_all(there.parent().unwrap_or(&there))?;
-    std::fs::copy(&here, &there)?;
+    if let Err(e) = std::fs::copy(&here, &there) {
+        if first {
+            return Err(e);
+        }
+        // SAFETY: constant strings.
+        unsafe {
+            MessageBoxW(
+                None,
+                w!("Choose Quit in the audiodeck-mini tray menu, then run this file again."),
+                w!("audiodeck-mini is still running"),
+                MB_OK | MB_ICONINFORMATION,
+            )
+        };
+        return Ok(true);
+    }
     if first {
         set_autostart(true);
     }

@@ -21,6 +21,9 @@ const SETTLE_TIMER: usize = 1;
 const SETTLE_MS: u32 = 300;
 /// Look again when the loop guard has stood down.
 const RETRY_TIMER: usize = 2;
+/// How long to wait for the headset base to say where the headset is.
+const GRACE_TIMER: usize = 3;
+const GRACE_MS: u64 = 8_000;
 
 struct App {
     audio: Audio,
@@ -28,6 +31,8 @@ struct App {
     headset: Arc<Mutex<Headset>>,
     seen: Headset,
     guards: [Guard; 2],
+    /// Since when an A50 has been listed with its base still silent.
+    unknown_since: Option<u64>,
     taskbar_created: u32,
 }
 
@@ -43,11 +48,12 @@ enum Action {
     Quit,
 }
 
+fn is_a50(row: &Row) -> bool {
+    core::usb_parts(&row.device.adapter).is_some_and(|(usb, _)| usb == A50_USB)
+}
+
 fn away(headset: Headset) -> impl Fn(&Row) -> bool {
-    move |row| {
-        headset.away()
-            && core::usb_parts(&row.device.adapter).is_some_and(|(usb, _)| usb == A50_USB)
-    }
+    move |row| headset.away() && is_a50(row)
 }
 
 impl App {
@@ -71,7 +77,17 @@ impl App {
             ));
             self.seen = headset;
         }
-        let rows = self.rows();
+        let mut rows = self.rows();
+        let defaults = [Flow::Output, Flow::Mic].map(|f| self.audio.defaults(f).0);
+        core::defaults_first(&mut rows, &defaults);
+        // SAFETY: returns a number.
+        let now = unsafe { GetTickCount64() };
+        if headset.docked.is_none() && rows.iter().any(is_a50) {
+            self.unknown_since.get_or_insert(now);
+        } else {
+            self.unknown_since = None;
+        }
+        let waiting = self.unknown_since.is_some_and(|t| now - t < GRACE_MS);
         if core::sync(&mut self.config.entries, &rows) {
             files::save(&self.config);
         }
@@ -79,14 +95,24 @@ impl App {
             let Some(row) = core::target(&self.config.entries, &rows, flow, away(headset)) else {
                 continue;
             };
+            // Better to wait than to switch to a headset that may be on its base.
+            if waiting && is_a50(row) {
+                // SAFETY: timer on our own window.
+                unsafe { SetTimer(Some(window), GRACE_TIMER, GRACE_MS as u32, None) };
+                continue;
+            }
             let (main, calls) = self.audio.defaults(flow);
             let id = &row.device.id;
             let voice = row.voice.as_ref().unwrap_or(id);
             if &main == id && &calls == voice {
                 continue;
             }
-            // SAFETY: returns a number.
-            if !self.guards[index].allow(id, unsafe { GetTickCount64() }) {
+            if !self.guards[index].allow(id, now) {
+                if self.guards[index].just_stopped() {
+                    files::log(&format!(
+                        "{flow:?}: another program keeps changing the default, waiting 60 s"
+                    ));
+                }
                 // SAFETY: timer on our own window.
                 unsafe {
                     SetTimer(
@@ -158,14 +184,16 @@ unsafe fn command(
 }
 
 fn label(entry: &Entry, rows: &[Row], index: usize, entries: &[Entry]) -> String {
+    let owners = core::assign(entries, rows);
     let live = rows
         .iter()
-        .find(|r| core::owner(entries, &r.device) == Some(index));
+        .zip(owners)
+        .find_map(|(r, i)| (i == Some(index)).then_some(r));
     match live {
         Some(r) => r.device.name.clone(),
         None => format!(
             "{} (not connected)",
-            entry.names.first().map_or("?", String::as_str)
+            entry.names.first().map_or("unknown device", String::as_str)
         ),
     }
 }
@@ -423,12 +451,18 @@ pub fn run() -> Result<()> {
         let handle = window.0 as isize;
         let mut audio = Audio::new()?;
         audio.watch(handle, WM_DEVICES)?;
+        let config = files::load();
+        // Keep the imported order even if AudioDeck is removed before anything changes.
+        if config.imported {
+            files::save(&config);
+        }
         let app = App {
             audio,
-            config: files::load(),
+            config,
             headset: a50::spawn(handle, WM_HEADSET),
             seen: Headset::default(),
             guards: Default::default(),
+            unknown_since: None,
             taskbar_created: RegisterWindowMessageW(w!("TaskbarCreated")),
         };
         APP.set(Some(app));

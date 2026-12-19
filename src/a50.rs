@@ -6,7 +6,8 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use windows::Win32::Devices::DeviceAndDriverInstallation::*;
 use windows::Win32::Foundation::{
-    CloseHandle, GENERIC_READ, GENERIC_WRITE, HANDLE, HWND, LPARAM, WAIT_OBJECT_0, WPARAM,
+    CloseHandle, ERROR_IO_PENDING, GENERIC_READ, GENERIC_WRITE, HANDLE, HWND, LPARAM,
+    WAIT_OBJECT_0, WPARAM,
 };
 use windows::Win32::Storage::FileSystem::*;
 use windows::Win32::System::IO::{CancelIoEx, GetOverlappedResult, OVERLAPPED};
@@ -69,6 +70,12 @@ fn find_path() -> Option<Vec<u16>> {
     }
 }
 
+/// An overlapped call is under way if it finished or is pending. After any other
+/// error its event never fires, so it must not be waited for.
+fn started(call: Result<()>) -> bool {
+    call.map_or_else(|e| e.code() == ERROR_IO_PENDING.to_hresult(), |()| true)
+}
+
 struct Base {
     device: HANDLE,
     read_done: HANDLE,
@@ -119,7 +126,9 @@ impl Base {
         // SAFETY: `query` and `io` live until the write finished or was cancelled and reaped.
         unsafe {
             _ = ResetEvent(self.write_done);
-            _ = WriteFile(self.device, Some(&query), None, Some(&mut io));
+            if !started(WriteFile(self.device, Some(&query), None, Some(&mut io))) {
+                return false;
+            }
             if WaitForSingleObject(self.write_done, 1000) != WAIT_OBJECT_0 {
                 _ = CancelIoEx(self.device, Some(&io));
             }
@@ -145,7 +154,14 @@ impl Base {
             loop {
                 if !pending {
                     _ = ResetEvent(self.read_done);
-                    _ = ReadFile(self.device, Some(&mut buffer), None, Some(&mut io));
+                    if !started(ReadFile(
+                        self.device,
+                        Some(&mut buffer),
+                        None,
+                        Some(&mut io),
+                    )) {
+                        return;
+                    }
                     pending = true;
                 }
                 let wait = next_ask

@@ -157,8 +157,10 @@ fn guard_stands_down_after_repeated_reverts() {
     assert!(g.allow("a", 0));
     assert!(g.allow("a", 1_000));
     assert!(g.allow("a", 2_000));
-    assert!(g.allow("a", 3_000));
-    assert!(!g.allow("a", 4_000));
+    assert!(!g.just_stopped());
+    assert!(!g.allow("a", 3_000));
+    assert!(g.just_stopped());
+    assert!(!g.just_stopped());
     assert!(!g.allow("a", 30_000));
     assert!(g.allow("a", 65_000));
 }
@@ -248,5 +250,37 @@ fn imports_one_entry_per_device_from_audiodeck() {
     assert_eq!(e[0].ids, ["c", "b"]);
     assert_eq!(e[1].names.len(), 2);
     assert!(e[2].ignored);
+    // AudioDeck keeps no name for a removed device.
+    let json = r#"{"outputPriority": [], "excluded": {"output": ["gone"]}}"#;
+    let e = import_audiodeck(json);
+    assert_eq!((e[0].ids[0].as_str(), e[0].ignored), ("gone", true));
     assert!(import_audiodeck("not json").is_empty());
+}
+
+#[test]
+fn twins_connected_together_get_an_entry_each() {
+    let rows = fold(vec![
+        out("a", "Speakers (USB Audio Device)"),
+        out("b", "Speakers (2- USB Audio Device)"),
+    ]);
+    let mut entries = Vec::new();
+    sync(&mut entries, &rows);
+    assert_eq!(entries.len(), 2);
+    assert_eq!(assign(&entries, &rows), [Some(0), Some(1)]);
+}
+
+#[test]
+fn the_current_default_is_listed_first() {
+    let mut rows = fold(vec![out("m", "Monitor"), out("h", "Headset")]);
+    defaults_first(&mut rows, &["h".to_string()]);
+    assert_eq!(rows[0].device.id, "h");
+}
+
+#[test]
+fn lifting_off_clears_a_missed_off_message() {
+    let mut h = Headset::default();
+    h.apply(&frame(&[0x02, 0x0c, 0x04, 0, 0x12, 0, 0x05]));
+    h.apply(&frame(&[0x02, 0x0c, 0x06, 0, 0x06, 0, 0x5c, 0x5f, 0x01]));
+    h.apply(&frame(&[0x02, 0x0c, 0x06, 0, 0x06, 0, 0x5c, 0x5f, 0x00]));
+    assert!(!h.away());
 }

@@ -17,7 +17,7 @@ and uses as little of the PC as it can.
 To update, choose Quit in the tray menu and run the new exe. To remove it, untick Start with Windows, quit,
 and delete `%LOCALAPPDATA%\audiodeck-mini` and `%APPDATA%\audiodeck-mini`.
 
-`audiodeck-mini.exe --list > list.txt` writes what it would switch and changes nothing.
+`audiodeck-mini.exe --list > list.txt` writes what it would switch and changes nothing. It does ask the A50 base for its battery state.
 
 Status: in development. Spec and plan: [docs/spec-and-plan.md](docs/spec-and-plan.md).
 

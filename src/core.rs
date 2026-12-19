@@ -117,17 +117,34 @@ impl Entry {
     }
 }
 
-/// The entry that stands for a device: by id first, then by name.
-pub fn owner(entries: &[Entry], device: &Device) -> Option<usize> {
-    let same = |e: &Entry| e.flow == device.flow;
-    entries
+/// The entry that stands for each row: by id first, then by name. A name never gives a
+/// second connected device to an entry that already has one, so twins stay apart.
+pub fn assign(entries: &[Entry], rows: &[Row]) -> Vec<Option<usize>> {
+    let mut out: Vec<Option<usize>> = rows
         .iter()
-        .position(|e| same(e) && e.ids.iter().any(|i| i == &device.id))
-        .or_else(|| {
+        .map(|r| {
             entries
                 .iter()
-                .position(|e| same(e) && e.has_name(&device.name))
+                .position(|e| e.flow == r.device.flow && e.ids.contains(&r.device.id))
         })
+        .collect();
+    let mut taken: Vec<usize> = out.iter().flatten().copied().collect();
+    for (slot, row) in out.iter_mut().zip(rows) {
+        if slot.is_some() {
+            continue;
+        }
+        let d = &row.device;
+        *slot = (0..entries.len()).find(|&i| {
+            entries[i].flow == d.flow && entries[i].has_name(&d.name) && !taken.contains(&i)
+        });
+        taken.extend(*slot);
+    }
+    out
+}
+
+/// Put the current defaults first, so devices new to the list start below them.
+pub fn defaults_first(rows: &mut [Row], defaults: &[String]) {
+    rows.sort_by_key(|r| !defaults.contains(&r.device.id));
 }
 
 fn remember(list: &mut Vec<String>, value: &str, keep: usize) -> bool {
@@ -142,9 +159,9 @@ fn remember(list: &mut Vec<String>, value: &str, keep: usize) -> bool {
 /// Add new devices at the bottom and record new ids and names. True when anything changed.
 pub fn sync(entries: &mut Vec<Entry>, rows: &[Row]) -> bool {
     let mut changed = false;
-    for row in rows {
+    for (n, row) in rows.iter().enumerate() {
         let d = &row.device;
-        match owner(entries, d) {
+        match assign(entries, rows)[n] {
             Some(i) => {
                 changed |= remember(&mut entries[i].ids, &d.id, 8);
                 changed |= remember(&mut entries[i].names, &d.name, 4);
@@ -170,9 +187,11 @@ pub fn target<'a>(
     flow: Flow,
     away: impl Fn(&Row) -> bool,
 ) -> Option<&'a Row> {
-    rows.iter()
-        .filter(|r| r.device.flow == flow && !away(r))
-        .filter_map(|r| owner(entries, &r.device).map(|i| (i, r)))
+    assign(entries, rows)
+        .into_iter()
+        .zip(rows)
+        .filter(|(_, r)| r.device.flow == flow && !away(r))
+        .filter_map(|(i, r)| i.map(|i| (i, r)))
         .filter(|(i, _)| !entries[*i].ignored)
         .min_by_key(|(i, _)| *i)
         .map(|(_, r)| r)
@@ -214,9 +233,15 @@ pub struct Guard {
     last: String,
     reverts: Vec<u64>,
     until: u64,
+    tripped: bool,
 }
 
 impl Guard {
+    /// True once after the guard has just stood down, for the log.
+    pub fn just_stopped(&mut self) -> bool {
+        std::mem::take(&mut self.tripped)
+    }
+
     /// Ask before switching to `target`. False means stand down for now.
     pub fn allow(&mut self, target: &str, now: u64) -> bool {
         if self.last != target {
@@ -230,7 +255,8 @@ impl Guard {
         }
         self.reverts.retain(|t| now - t < GUARD_MS);
         self.reverts.push(now);
-        if self.reverts.len() > GUARD_REVERTS {
+        if self.reverts.len() >= GUARD_REVERTS {
+            self.tripped = true;
             self.until = now + GUARD_MS;
             self.reverts.clear();
             return false;
@@ -261,7 +287,14 @@ impl Headset {
         }
         let before = *self;
         match frame[4] {
-            0x06 if frame[2] >= 6 => self.docked = Some(frame[8] != 0),
+            0x06 if frame[2] >= 6 => {
+                let docked = frame[8] != 0;
+                // Lifted off: forget "off", in case the message saying so was missed.
+                if self.docked == Some(true) && !docked {
+                    self.state = None;
+                }
+                self.docked = Some(docked);
+            }
             0x12 if frame[2] >= 4 => self.state = Some(frame[6]),
             _ => {}
         }
@@ -297,10 +330,19 @@ pub fn import_audiodeck(json: &str) -> Vec<Entry> {
             .iter()
             .filter_map(|v| v.as_str().map(String::from))
             .collect();
+            let is_ignored = ignored.contains(&id);
             if names.is_empty() {
+                // AudioDeck drops the name of a removed device; its id still says which.
+                if is_ignored {
+                    entries.push(Entry {
+                        flow,
+                        names,
+                        ids: vec![id],
+                        ignored: true,
+                    });
+                }
                 continue;
             }
-            let is_ignored = ignored.contains(&id);
             match entries
                 .iter_mut()
                 .find(|e| e.flow == flow && names.iter().any(|n| e.has_name(n)))

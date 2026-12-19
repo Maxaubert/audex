@@ -32,7 +32,8 @@ Switch speakers and microphone by priority, and use as little of the PC as possi
   Set default with `IPolicyConfig`, all three roles.
 - **Headset:** open only the A50 node, found by path string `vid_046d&pid_0b1c&mi_08`. Never open or read
   any other HID device, so a stuck controller cannot block it. No HID library that opens every device.
-  Reads are overlapped with a timeout. `CM_Register_Notification` reopens it after a replug or resume.
+  Reads are overlapped with a timeout. It sends the battery query every 5 s as a safety net (the test without
+  G HUB was not run). `CM_Register_Notification` reopens it after a replug or resume.
 - **Device identity:** match by endpoint id, then by name plus adapter (Windows gives the LG TV a new id
   often). Treat "A50 Game" and "2- A50 Game" as one device.
 - **A50 endpoints** are found by the adapter's USB id `046d:0b1c`.
@@ -75,7 +76,7 @@ audiodeck-mini
   Quit
 ```
 
-Devices that are not connected are listed last with "(not connected)".
+Devices that are not connected keep their rank and show "(not connected)".
 
 ## Plan
 
