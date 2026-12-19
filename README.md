@@ -19,7 +19,7 @@ and delete `%LOCALAPPDATA%\audiodeck-mini` and `%APPDATA%\audiodeck-mini`.
 
 `audiodeck-mini.exe --list > list.txt` writes what it would switch and changes nothing. It does ask the A50 base for its battery state.
 
-Status: in development. Spec and plan: [docs/spec-and-plan.md](docs/spec-and-plan.md).
+Spec and plan: [docs/spec-and-plan.md](docs/spec-and-plan.md).
 
 The Astro A50 message layout was checked against [HeadsetControl](https://github.com/Sapd/HeadsetControl).
 
