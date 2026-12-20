@@ -176,7 +176,10 @@ pub fn set_autostart(on: bool) {
     // SAFETY: the value is a terminated UTF-16 string and its length is given in bytes.
     let result = unsafe {
         if on {
-            let command = format!("\"{}\"", installed_exe().display());
+            // Run with --portable and never installed: start this copy, not a missing file.
+            let exe = Some(installed_exe()).filter(|p| p.exists());
+            let exe = exe.or_else(|| std::env::current_exe().ok());
+            let command = format!("\"{}\"", exe.unwrap_or_default().display());
             let wide: Vec<u16> = command.encode_utf16().chain([0]).collect();
             // Not being there is the normal case.
             _ = RegDeleteKeyValueW(HKEY_CURRENT_USER, BLOCK_KEY, RUN_VALUE);

@@ -347,7 +347,7 @@
     font-weight: 600;
   }
   .dock small {
-    font: 400 11px var(--mono);
+    font: 400 12px var(--mono);
     color: #9fb1c4;
   }
 
@@ -360,10 +360,10 @@
     padding: 0 18px;
   }
   h3 {
-    font: 600 10.5px var(--mono);
+    font: 600 11px var(--mono);
     letter-spacing: 0.06em;
     text-transform: uppercase;
-    color: #8496aa;
+    color: #8fa2b7;
   }
   .bin {
     display: flex;

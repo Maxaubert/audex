@@ -126,11 +126,11 @@ const LABEL: Font = Font {
 const MONO: Font = Font {
     family: w!("JetBrains Mono"),
     weight: DWRITE_FONT_WEIGHT_NORMAL,
-    size: 10.5,
+    size: 11.0,
     spacing: 0.0,
 };
 const CAPS: Font = Font {
-    size: 10.0,
+    size: 11.0,
     spacing: 1.0,
     ..MONO
 };
@@ -519,7 +519,7 @@ impl Canvas {
         let chip = rect(64.0, below - 8.0, 96.0, below + 8.0);
         self.fill(chip, 4.0, 0x0a0d13, 1.0)?;
         self.outline(chip, 4.0, 0x4a5a70, 1.0, 1.0)?;
-        self.text("else", MONO, 0xd5e4f4, 67.4, below, 30.0)?;
+        self.text("else", MONO, 0xd5e4f4, 66.8, below, 30.0)?;
         let then = next.map_or("nothing else to use", |i| &i.face.title);
         self.text(then, LABEL, DIM, 104.0, below, WIDTH - 104.0 - 16.0)
     }

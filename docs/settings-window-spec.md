@@ -41,9 +41,9 @@ Windows one. A drawn panel in the same patch cable look:
 |---|---|---|
 | Tray, private RAM | under 5 MB | 1.8 MB |
 | Tray, idle CPU | under 0.1% of one core | 0 ms in 40 s |
-| Window open | about 100 to 150 MB RAM, freed on close | 199 MB, over the target. Freed on close |
-| Window open, CPU | none set | about 15 to 19% of one core at 225% scaling, near 0 when it is not in front |
-| Menu open | none set | 17 MB, 4% of one core, open in about 60 ms |
+| Window open | about 100 to 150 MB RAM, freed on close | 160 to 205 MB, over the target. Freed on close. Nearly all of it is WebView2 itself; browser start options (GPU in process, no spare renderer, V8 lite mode) saved nothing that could be measured |
+| Window open, CPU | none set | about 12 to 27% of one core at 225% scaling, near 0 when it is not in front |
+| Menu open | none set | 17 MB, 4 to 5% of one core, open in about 60 ms |
 | Exe size | under 12 MB | 3 MB |
 | Window shown | under 1.5 s after the click | 0.3 s |
 

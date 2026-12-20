@@ -7,3 +7,4 @@ docs/mockups/*
 !docs/mockups/v/
 docs/mockups/v/*
 !docs/mockups/v/07-neon-patchbay.html
+.claude/

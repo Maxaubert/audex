@@ -319,7 +319,7 @@
     box-shadow: 0 1px 10px 2px var(--c);
   }
   h2 span {
-    font: 400 11.5px var(--mono);
+    font: 400 12px var(--mono);
     letter-spacing: 0;
     text-transform: none;
     color: #9fb1c4;
@@ -343,7 +343,9 @@
     /* Modules fade out at the edge, so it shows that there are more. */
     mask:
       linear-gradient(90deg, #000 742px, #0003 792px) 0 0/100% 184px no-repeat,
-      linear-gradient(#000 0 0) 0 100%/100% 38px no-repeat;
+      linear-gradient(#000 0 0) 0 100%/calc(100% + 8px) 38px no-repeat;
+    /* Wider than the row and not clipped: its soft edge would darken the cable at the join. */
+    mask-clip: no-clip;
   }
   .board {
     position: relative;
@@ -415,12 +417,12 @@
   .else {
     position: absolute;
     translate: -50% -50%;
-    padding: 1px 5px 2px;
+    padding: 0 4px 2px;
     border: 1px solid #4a5a70;
     border-radius: 4px;
     background: #0a0d13;
     color: #d5e4f4;
-    font: 400 10px var(--mono);
+    font: 400 11px var(--mono);
   }
   .else.on {
     border-color: var(--c);
@@ -469,14 +471,14 @@
     justify-content: space-between;
     align-items: center;
     height: 18px;
-    font: 600 10.5px var(--mono);
-    color: #8496aa;
+    font: 600 11px var(--mono);
+    color: #8fa2b7;
   }
   .top button {
     padding: 2px 5px;
     border: 1px solid #3a4857;
     border-radius: 4px;
-    font: 600 10px var(--mono);
+    font: 600 11px var(--mono);
     color: #b6c6d8;
   }
   .top button:hover {
@@ -511,15 +513,16 @@
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
-    font: 400 9.5px var(--mono);
-    letter-spacing: -0.03em;
+    font-size: 11.5px;
+    font-weight: 500;
     color: #8fa2b7;
   }
   .note {
-    margin-top: 2px;
+    /* The longest one needs a little more than the space inside the plate. */
+    margin: 2px -5px 0;
     white-space: nowrap;
-    font: 600 9.5px var(--mono);
-    letter-spacing: -0.03em;
+    font-size: 11.5px;
+    font-weight: 600;
     color: #8fa2b7;
   }
 
@@ -619,8 +622,8 @@
     box-shadow: none;
   }
   .out small {
-    font: 600 9.5px var(--mono);
-    letter-spacing: 0.1em;
+    font: 600 11px var(--mono);
+    letter-spacing: 0.06em;
     text-transform: uppercase;
     color: var(--c);
   }
