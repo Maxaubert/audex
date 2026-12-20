@@ -21,6 +21,8 @@
     ink: string;
     hills?: [string, string][];
     sun?: string;
+    /** A second, shifted card behind the first. */
+    shadow?: string;
   }
   const looks: Record<Theme, Look> = {
     dark: { name: 'Dark', back: '#000', card: '#050507', edge: '#ff8a3d', line: '#ff8a3d', thick: 2, round: 4, ink: '#f5f5f7' },
@@ -33,6 +35,10 @@
     storybook: {
       name: 'Storybook', back: 'url(#dusk)', card: '#fff4e2', edge: '#ffb861', line: '#ffb861', thick: 3, round: 3, ink: '#3b1c4e',
       sun: '#ffc690', hills: [['#9556a0', '#c98fc0'], ['#4b2f82', '#7d5ca6'], ['#1a1340', '#4a3d70']],
+    },
+    comic: {
+      name: 'Comic book', back: 'url(#page)', card: '#e8202f', edge: '#15120f', line: '#e8202f', thick: 4, round: 2, ink: '#fff',
+      shadow: '#15120f',
     },
   };
   const tiles = THEMES.map((id) => ({ id, ...looks[id] }));
@@ -63,6 +69,9 @@
     <linearGradient id="dusk" x2="0" y2="1">
       <stop stop-color="#3b1f5e" /><stop offset=".6" stop-color="#99467f" />
     </linearGradient>
+    <pattern id="page" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(30)">
+      <rect width="8" height="8" fill="#ffd51a" /><circle cx="4" cy="4" r="2.300" fill="#fa7a1c" />
+    </pattern>
   </svg>
   <div class="all" role="radiogroup" aria-label="Theme">
     {#each tiles as { id, ...look } (id)}
@@ -74,6 +83,10 @@
           {#each look.hills ?? [] as [fill, rim], i (i)}
             <path d={HILLS[i]} {fill} stroke={rim} stroke-width=".8" />
           {/each}
+          {#if look.shadow}
+            <path d="M48 40V70a6 6 0 0 0 6 6H142" fill="none" stroke={look.shadow} stroke-width="8" />
+            <rect x="23" y="21" width="56" height="42" rx="2" fill={look.shadow} />
+          {/if}
           <path
             d="M48 40V70a6 6 0 0 0 6 6H142"
             fill="none"

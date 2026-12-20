@@ -50,6 +50,7 @@ pub enum Theme {
     Cutout,
     Foil,
     Storybook,
+    Comic,
 }
 
 impl From<String> for Theme {
@@ -60,6 +61,7 @@ impl From<String> for Theme {
             "cutout" => Theme::Cutout,
             "foil" => Theme::Foil,
             "storybook" => Theme::Storybook,
+            "comic" => Theme::Comic,
             _ => Theme::Dark,
         }
     }

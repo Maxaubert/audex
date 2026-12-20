@@ -1,7 +1,7 @@
 # Settings window: spec and plan
 
 Status: approved and built, 2026-12-20. The first design was `docs/mockups/v/07-neon-patchbay.html`;
-since 0.4.0 there are five themes, see [themes.md](themes.md).
+since 0.5.0 there are six themes, see [themes.md](themes.md).
 
 ## What it is
 A window that shows the two fallback orders as patch cables. Left to right: the first available device
@@ -61,6 +61,7 @@ Each theme in 0.4.0, on the same PC in the same run (percent of one core, memory
 | Cut out | 14 to 26% | 25 to 39% | 0.2 to 1.5% | 145 to 148 MB |
 | Hologram foil | 28% | 32% | 0.4% | 179 to 204 MB |
 | Storybook | 10 to 18% | 23 to 32% | 0.3% | 142 to 145 MB |
+| Comic book (0.5.0, next to Dark at 12 to 18%) | 27 to 30% | 33 to 35% | 0.2 to 2.6% | 178 to 183 MB |
 
 The same theme differs by 10 points or more from run to run, so this shows no real difference between them.
 The paper scenes took 46 to 61% with a moving pointer at 60 pictures per second, so they run at 30.

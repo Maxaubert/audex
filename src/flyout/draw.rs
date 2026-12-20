@@ -408,6 +408,31 @@ impl Canvas {
                 }
                 Ok(())
             }
+            Scene::Print => {
+                let sun = at(262.0, -20.0);
+                for i in 0..20 {
+                    let turn = |n: f32| {
+                        let a = (i as f32 + n) * 0.157;
+                        (sun.X + a.cos() * 480.0, sun.Y + a.sin() * 480.0)
+                    };
+                    let ((a, b), (c, d)) = (turn(0.0), turn(0.5));
+                    let ray = format!("M{} {}L{a} {b}L{c} {d}Z", sun.X, sun.Y);
+                    let ray = geometry(&self.factory, &ray)?;
+                    let brush = self.brush(0xffe65c, 1.0)?;
+                    // SAFETY: see `frame`.
+                    unsafe { self.target.FillGeometry(&ray, &brush, None) };
+                }
+                // Rows of dots that grow to the bottom, every other row half a step aside.
+                for row in 0..36 {
+                    let y = row as f32 * 8.5;
+                    let size = 1.1 + 2.5 * (y / HEIGHT).powi(2);
+                    for n in 0..20 {
+                        let x = (n as f32 + 0.5 * (row % 2) as f32) * 17.0;
+                        self.disc(x, y, size, 0xfa7a1c, 1.0)?;
+                    }
+                }
+                Ok(())
+            }
             Scene::Lights => {
                 let bands = [
                     (0.02, 0xff38c7, 0.0),
@@ -441,9 +466,8 @@ impl Canvas {
         let branch = format!("M{x} {middle}V{}a8 8 0 0 0 8 8H62", below - 8.0);
         let branch = geometry(&self.factory, &branch)?;
         let (grey, wide, dotted) = look.branch;
-        if look.under.is_some() {
-            // A thin light edge, so a black groove shows on black paper.
-            self.stroke(&branch, 0xffffff, 0.14, wide + 1.6, &self.line)?;
+        if let Some((edge, strength, more)) = look.rim {
+            self.stroke(&branch, edge, strength, wide + more, &self.line)?;
         }
         let style = if dotted { &self.dots } else { &self.line };
         self.stroke(&branch, grey, 1.0, wide, style)?;
@@ -527,6 +551,17 @@ impl Canvas {
                 self.outline(area, corner, rgb, 1.0, 1.6)
             }
             Plate::Solid => self.fill(area, corner, rgb, 1.0),
+            Plate::Ink => {
+                let shade = rect(
+                    area.left - 1.0,
+                    area.top + 1.0,
+                    area.right + 6.0,
+                    area.bottom + 6.0,
+                );
+                self.fill(shade, corner + 1.0, 0x15120f, 1.0)?;
+                self.fill(grown(2.5), corner + 2.5, 0x15120f, 1.0)?;
+                self.fill(area, corner, rgb, 1.0)
+            }
             Plate::CutOut => {
                 // The paper around the hole: lit below, its shadow falls in from above.
                 let lit = rect(area.left, area.top, area.right, area.bottom + 1.2);
@@ -597,8 +632,16 @@ impl Canvas {
             Button::Settings => ("Settings", "settings", self.look.button),
             Button::Quit => ("Quit", "quit", self.look.quit),
         };
+        let edge = if let Some(paper) = self.look.paper {
+            self.fill(area, 8.0, paper, 1.0)?;
+            1.0
+        } else if hover {
+            0.35
+        } else {
+            0.1
+        };
         self.fill(area, 8.0, lit, if hover { 0.2 } else { 0.07 })?;
-        self.outline(area, 8.0, lit, if hover { 0.35 } else { 0.1 }, 1.0)?;
+        self.outline(area, 8.0, lit, edge, 1.0)?;
         if view.focus == Some(button) {
             self.outline(area, 8.0, self.look.button, 1.0, 2.0)?;
         }
@@ -1014,6 +1057,7 @@ mod tests {
             Theme::Cutout,
             Theme::Foil,
             Theme::Storybook,
+            Theme::Comic,
         ] {
             for (name, view, scale) in &views {
                 draws(theme, &format!("{theme:?}-{name}"), view, *scale);

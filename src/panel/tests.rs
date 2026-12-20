@@ -192,7 +192,7 @@ fn every_theme_the_window_offers_is_known_here() {
     let page = include_str!("../../ui/src/lib/tray.ts");
     let line = page.lines().find(|l| l.contains("THEMES = [")).unwrap();
     let names: Vec<&str> = line.split('\'').skip(1).step_by(2).collect();
-    assert_eq!(names.len(), 5);
+    assert_eq!(names.len(), 6);
     for name in names {
         let command = format!(r#"{{"do":"theme","theme":"{name}"}}"#);
         let Command::Theme { theme } = serde_json::from_str(&command).unwrap() else {
