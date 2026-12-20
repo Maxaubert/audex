@@ -1,4 +1,4 @@
-//! audiodeck-mini: switch Windows speakers and microphone by priority.
+//! audex: switch Windows speakers and microphone by priority.
 #![windows_subsystem = "windows"]
 
 mod a50;
@@ -67,7 +67,7 @@ fn main() {
     }
     // SAFETY: a named mutex held until the process ends.
     let _single = unsafe {
-        let handle = CreateMutexW(None, true, w!("Local\\audiodeck-mini"));
+        let handle = CreateMutexW(None, true, w!("Local\\audex"));
         if GetLastError() == ERROR_ALREADY_EXISTS {
             return;
         }

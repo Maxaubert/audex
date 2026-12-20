@@ -1,7 +1,7 @@
 import type { Item } from './tray';
 
 /** What a module says about itself. */
-export function note(item: Item, headset: string): string {
+export function note(item: Item): string {
   switch (item.state) {
     case 'live':
       return 'In use now';
@@ -10,7 +10,7 @@ export function note(item: Item, headset: string): string {
     case 'ready':
       return 'Standing by';
     case 'away':
-      return headset === 'docked' ? 'On the dock' : 'Switched off';
+      return 'Not available';
     case 'gone':
       return 'Not connected';
   }

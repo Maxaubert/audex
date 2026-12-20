@@ -155,20 +155,6 @@ fn reads_the_commands_the_window_sends() {
 }
 
 #[test]
-fn names_the_headset_change() {
-    let h = |docked, state| Headset { docked, state };
-    let on = h(Some(false), Some(0));
-    let off = h(Some(false), Some(5));
-    let docked = h(Some(true), Some(5));
-    assert_eq!(headset_change(&on, &docked), "headset docked");
-    assert_eq!(headset_change(&on, &off), "headset switched off");
-    assert_eq!(headset_change(&docked, &on), "headset lifted");
-    assert_eq!(headset_change(&off, &on), "headset switched on");
-    let words = [h(None, None), on, off, docked].map(|h| headset_word(&h));
-    assert_eq!(words, ["none", "in use", "off", "docked"]);
-}
-
-#[test]
 fn devices_with_the_same_short_title_show_their_full_names() {
     let name = |kind: &str| format!("{kind} (Realtek(R) Audio)");
     let mut entries = vec![

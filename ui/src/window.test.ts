@@ -2,7 +2,6 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/sve
 import { vi } from 'vitest';
 import App from './App.svelte';
 import { example, makeDemo } from './lib/demo';
-import { note } from './lib/note';
 import { HALF, OVER, PITCH, VIEW, move, nearest, slot, width, wires } from './lib/wires';
 
 vi.stubGlobal('matchMedia', () => ({ matches: true }));
@@ -26,7 +25,7 @@ describe('the window', () => {
     expect(names(await lane('Sound'))).toHaveLength(6);
     expect(names(await lane('Mic'))).toHaveLength(3);
     expect(send).toHaveBeenCalledWith({ do: 'refresh' });
-    screen.getByText('LAST SWITCH 23:31, headset lifted');
+    expect(screen.getByRole('status').textContent).toBe('');
   });
 
   it('moves a device with Alt and the arrow keys', async () => {
@@ -83,12 +82,11 @@ describe('the window', () => {
   it('follows the dock while it is open', async () => {
     const { link } = await open();
     link.dock(true);
-    await screen.findByText('Headset on the dock');
     const sound = await lane('Sound');
-    within(sound).getByText('On the dock');
-    expect(within(sound).getByText('In use now').closest('[title]')!.getAttribute('title')).toBe(
-      'LG (NVIDIA High Definition Audio)',
-    );
+    const used = () => within(sound).getByText('In use now').closest('[title]')!.getAttribute('title');
+    await waitFor(() => expect(used()).toBe('LG (NVIDIA High Definition Audio)'));
+    within(sound).getByLabelText(/A50 Game.*Not available/);
+    expect(screen.queryByText(/dock/i)).toBeNull();
   });
 
   it('switches start with Windows', async () => {
@@ -104,9 +102,9 @@ describe('the window', () => {
     const { link } = await open();
     const mic = await lane('Mic');
     const before = names(mic);
-    link.send = () => Promise.reject('audiodeck-mini did not answer');
+    link.send = () => Promise.reject('Audex did not answer');
     await fireEvent.keyDown(within(mic).getByTitle(before[0]!), { key: 'ArrowRight', altKey: true });
-    await screen.findByText('Not changed: audiodeck-mini did not answer');
+    await screen.findByText('Not changed: Audex did not answer');
     expect(names(mic)).toEqual(before);
   });
 
@@ -142,14 +140,6 @@ describe('a press without a move', () => {
     await fireEvent.pointerUp(mic.querySelector('.scroll')!);
     expect(names(mic)).toEqual(before);
     expect(send).toHaveBeenCalledTimes(1);
-  });
-});
-
-describe('notes', () => {
-  it('says why a device is skipped', () => {
-    const item = { ...example().mic.items[0]!, state: 'away' as const };
-    expect(note(item, 'docked')).toBe('On the dock');
-    expect(note(item, 'off')).toBe('Switched off');
   });
 });
 

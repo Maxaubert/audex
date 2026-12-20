@@ -20,7 +20,7 @@ use windows::Win32::UI::Input::KeyboardAndMouse::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{BOOL, HSTRING, PCWSTR, Result, w};
 
-const MENU_CLASS: PCWSTR = w!("audiodeck-mini-menu");
+const MENU_CLASS: PCWSTR = w!("audex-menu");
 const TICK: usize = 1;
 const TICK_MS: u32 = 33;
 const OPEN_MS: f32 = 140.0;

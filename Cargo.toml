@@ -1,9 +1,9 @@
 [package]
-name = "audiodeck-mini"
-version = "0.2.1"
+name = "audex"
+version = "0.3.0"
 edition = "2024"
 license = "MIT"
-repository = "https://github.com/Maxaubert/audiodeck-mini"
+repository = "https://github.com/Maxaubert/audex"
 
 [dependencies]
 serde = { version = "1", features = ["derive"] }

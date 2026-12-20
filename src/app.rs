@@ -16,7 +16,7 @@ use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{HSTRING, PCWSTR, Result, w};
 
 /// How the settings window finds the tray, and marks the messages it sends.
-pub const TRAY_CLASS: PCWSTR = w!("audiodeck-mini");
+pub const TRAY_CLASS: PCWSTR = w!("audex");
 pub const WINDOW_DATA: usize = 0x4144_4d31;
 /// The drawn menu closed because something else was clicked.
 pub const WM_MENU_CLOSED: u32 = WM_APP + 4;
@@ -36,8 +36,6 @@ const GRACE_TIMER: usize = 3;
 const GRACE_MS: u64 = 8_000;
 /// Try again to add the tray icon.
 const TRAY_TIMER: usize = 4;
-/// The dock state can follow the power state by a moment; the reason is corrected until then.
-const REASON_MS: u64 = 3_000;
 
 struct App {
     audio: Audio,
@@ -48,17 +46,9 @@ struct App {
     /// Since when an A50 has been listed with its base still silent.
     unknown_since: Option<u64>,
     taskbar_created: u32,
-    last_switch: Option<Switch>,
     /// What the status file says now.
     told: Option<Status>,
     menu_closed: u64,
-}
-
-struct Switch {
-    tick: u64,
-    clock: String,
-    reason: &'static str,
-    by_headset: bool,
 }
 
 thread_local! {
@@ -86,20 +76,10 @@ impl App {
     }
 
     /// Put the best available device in place for speakers and microphone.
-    fn evaluate(&mut self, window: HWND, mut reason: &'static str) {
+    fn evaluate(&mut self, window: HWND) {
         let headset = self.headset.lock().map(|h| *h).unwrap_or_default();
         // SAFETY: returns a number.
         let now = unsafe { GetTickCount64() };
-        let by_headset = headset.away() != self.seen.away();
-        if by_headset {
-            reason = panel::headset_change(&self.seen, &headset);
-        } else if headset.docked == Some(true)
-            && let Some(last) = &mut self.last_switch
-            && last.by_headset
-            && now - last.tick < REASON_MS
-        {
-            last.reason = panel::headset_change(&self.seen, &headset);
-        }
         if headset != self.seen {
             files::log(&format!(
                 "headset docked={:?} state={:?}",
@@ -157,14 +137,6 @@ impl App {
             if &main != id || &media != id {
                 files::log(&format!("{flow:?} -> {}", row.device.name));
                 result = self.audio.set_default(id, &[eConsole, eMultimedia]);
-                if result.is_ok() && &main != id {
-                    self.last_switch = Some(Switch {
-                        tick: now,
-                        clock: files::clock(),
-                        reason,
-                        by_headset,
-                    });
-                }
             }
             if result.is_ok() && &calls != voice {
                 result = self.audio.set_default(voice, &[eCommunications]);
@@ -188,13 +160,10 @@ impl App {
             let (main, _) = self.audio.defaults(flow);
             panel::lane(&self.config.entries, &rows, flow, &main, &self.seen)
         };
-        let last = self.last_switch.as_ref();
         let status = Status {
             sound: lane(Flow::Output),
             mic: lane(Flow::Mic),
-            headset: panel::headset_word(&self.seen).into(),
             autostart: files::autostart(),
-            last_switch: last.map(|s| format!("{}, {}", s.clock, s.reason)),
         };
         if self.told.as_ref() != Some(&status) {
             self.told = files::write_json(files::status_path(), &status).then_some(status);
@@ -336,7 +305,7 @@ fn tray(window: HWND, action: NOTIFY_ICON_MESSAGE) -> bool {
         hIcon: make_icon().unwrap_or_default(),
         ..Default::default()
     };
-    for (to, from) in data.szTip.iter_mut().zip("audiodeck-mini".encode_utf16()) {
+    for (to, from) in data.szTip.iter_mut().zip("Audex".encode_utf16()) {
         *to = from;
     }
     // SAFETY: `data` is fully initialised; the shell copies the icon.
@@ -347,12 +316,12 @@ fn tray(window: HWND, action: NOTIFY_ICON_MESSAGE) -> bool {
     }
 }
 
-fn evaluate(window: HWND, reason: &'static str) {
+fn evaluate(window: HWND) {
     APP.with(|app| {
         if let Ok(mut app) = app.try_borrow_mut()
             && let Some(app) = app.as_mut()
         {
-            app.evaluate(window, reason);
+            app.evaluate(window);
             app.tell();
         }
     });
@@ -380,7 +349,7 @@ unsafe fn receive(window: HWND, lparam: LPARAM) -> bool {
             .is_ok_and(|mut app| app.as_mut().map(|a| a.apply(&command)).is_some())
     });
     if taken {
-        evaluate(window, "order changed");
+        evaluate(window);
     }
     taken
 }
@@ -397,13 +366,13 @@ unsafe extern "system" fn window_proc(
             WM_DEVICES => {
                 SetTimer(Some(window), SETTLE_TIMER, SETTLE_MS, None);
             }
-            WM_HEADSET => evaluate(window, "headset found"),
+            WM_HEADSET => evaluate(window),
             WM_COPYDATA => return LRESULT(receive(window, lparam) as isize),
             WM_TIMER => {
                 _ = KillTimer(Some(window), wparam.0);
                 match wparam.0 {
                     TRAY_TIMER => add_icon(window),
-                    _ => evaluate(window, "devices changed"),
+                    _ => evaluate(window),
                 }
             }
             WM_TRAY if lparam.0 as u32 == WM_LBUTTONUP => open_settings(),
@@ -484,7 +453,6 @@ pub fn run() -> Result<()> {
             guards: Default::default(),
             unknown_since: None,
             taskbar_created: RegisterWindowMessageW(w!("TaskbarCreated")),
-            last_switch: None,
             told: None,
             menu_closed: 0,
         };

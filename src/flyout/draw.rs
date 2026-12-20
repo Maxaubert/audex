@@ -407,8 +407,7 @@ impl Canvas {
             }
         }
 
-        self.text("AUDIODECK-MINI", HEADING, TEXT, 18.0, 26.0, 160.0)?;
-        self.dock(&view.status.headset)?;
+        self.text("AUDEX", HEADING, TEXT, 18.0, 26.0, 160.0)?;
         let status = &view.status;
         self.lane(&status.sound, "PLAYING ON", SOUND, LANES[0])?;
         self.lane(&status.mic, "HEARING FROM", MIC, LANES[1])?;
@@ -450,21 +449,6 @@ impl Canvas {
             self.target.FillRoundedRectangle(&round(body, 12.0), &brush);
         }
         Ok(())
-    }
-
-    /// The light and words for where the headset is, at the top right.
-    fn dock(&self, headset: &str) -> Result<()> {
-        let (words, lamp) = match headset {
-            "in use" => ("headset lifted", 0x39d98a),
-            "docked" => ("on the dock", 0xffb454),
-            "off" => ("headset off", 0x6a7788),
-            _ => return Ok(()),
-        };
-        let end = WIDTH - 18.0;
-        let width = self.measure(words, MONO)?;
-        self.text(words, MONO, DIM, end - width, 26.0, width + 2.0)?;
-        self.disc(end - width - 11.0, 26.5, 6.0, lamp, 0.22)?;
-        self.disc(end - width - 11.0, 26.5, 3.0, lamp, 1.0)
     }
 
     /// The device in use on a lit plate, and under it the one that takes over.
@@ -875,7 +859,7 @@ mod tests {
         }
     }
 
-    /// Draws the menu in a few situations. With AUDIODECK_MENU_IMAGES set to a folder it
+    /// Draws the menu in a few situations. With AUDEX_MENU_IMAGES set to a folder it
     /// also saves the pictures there, to look at.
     #[test]
     fn draws_every_situation() {
@@ -890,14 +874,12 @@ mod tests {
                 Some("Microphone (DJI MIC MINI)"),
                 true,
             ),
-            headset: "in use".into(),
             ..Default::default()
         };
         let long = "Speakers (A really long device name that cannot possibly fit in here)";
         let docked = Status {
             sound: lane(Some(long), Some(long), false),
             mic: lane(Some("マイク (ワイヤレス)"), None, true),
-            headset: "docked".into(),
             ..Default::default()
         };
         let mut hover = View::new(docked);
@@ -915,7 +897,7 @@ mod tests {
             let (_, size) = canvas.paint(&view, scale).unwrap();
             // SAFETY: a 32 bit bitmap of exactly this many pixels.
             let pixels = canvas.bitmap.as_mut().unwrap().pixels();
-            if let Ok(folder) = std::env::var("AUDIODECK_MENU_IMAGES") {
+            if let Ok(folder) = std::env::var("AUDEX_MENU_IMAGES") {
                 let mut file = b"BM".to_vec();
                 for n in [54 + pixels.len() as u32 * 4, 0, 54, 40] {
                     file.extend(n.to_le_bytes());

@@ -3,15 +3,22 @@
 use crate::core::{Entry, import_audiodeck};
 use serde::{Deserialize, Serialize};
 use std::io::Write;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+use windows::Win32::Foundation::{LPARAM, WPARAM};
 use windows::Win32::System::Registry::*;
 use windows::Win32::System::SystemInformation::GetLocalTime;
-use windows::Win32::UI::WindowsAndMessaging::{MB_ICONINFORMATION, MB_OK, MessageBoxW};
+use windows::Win32::UI::WindowsAndMessaging::{
+    FindWindowW, MB_ICONINFORMATION, MB_OK, MessageBoxW, PostMessageW, WM_CLOSE,
+};
 use windows::core::{PCWSTR, w};
 
-const NAME: &str = "audiodeck-mini";
+const NAME: &str = "audex";
+/// What this program was called before 0.3.0.
+const OLD_NAME: &str = "audiodeck-mini";
+const OLD_VALUE: PCWSTR = w!("audiodeck-mini");
 const RUN_KEY: PCWSTR = w!("Software\\Microsoft\\Windows\\CurrentVersion\\Run");
-const RUN_VALUE: PCWSTR = w!("audiodeck-mini");
+const RUN_VALUE: PCWSTR = w!("audex");
 /// Where Task Manager and Windows Settings keep "off" for a program; the Run value stays.
 const BLOCK_KEY: PCWSTR =
     w!("Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\Run");
@@ -41,13 +48,6 @@ pub fn status_path() -> PathBuf {
 /// Where the settings window's web view keeps its own files.
 pub fn webview_dir() -> PathBuf {
     folder("LOCALAPPDATA", NAME).join("webview")
-}
-
-/// The time now, like "23:31".
-pub fn clock() -> String {
-    // SAFETY: returns a plain struct.
-    let t = unsafe { GetLocalTime() };
-    format!("{:02}:{:02}", t.wHour, t.wMinute)
 }
 
 fn config_path() -> PathBuf {
@@ -139,10 +139,14 @@ pub fn log(line: &str) {
 }
 
 pub fn installed_exe() -> PathBuf {
-    folder("LOCALAPPDATA", NAME).join("audiodeck-mini.exe")
+    folder("LOCALAPPDATA", NAME).join("audex.exe")
 }
 
 pub fn autostart() -> bool {
+    starts(RUN_VALUE)
+}
+
+fn starts(value: PCWSTR) -> bool {
     let mut block = [0u8; 64];
     let mut size = block.len() as u32;
     // SAFETY: a size-only query of our own value, and a read into a buffer of `size` bytes.
@@ -150,7 +154,7 @@ pub fn autostart() -> bool {
         let blocked = RegGetValueW(
             HKEY_CURRENT_USER,
             BLOCK_KEY,
-            RUN_VALUE,
+            value,
             RRF_RT_REG_BINARY,
             None,
             Some(block.as_mut_ptr().cast()),
@@ -162,7 +166,7 @@ pub fn autostart() -> bool {
             && RegGetValueW(
                 HKEY_CURRENT_USER,
                 RUN_KEY,
-                RUN_VALUE,
+                value,
                 RRF_RT_REG_SZ,
                 None,
                 None,
@@ -200,6 +204,50 @@ pub fn set_autostart(on: bool) {
     }
 }
 
+/// Try for up to five seconds: a program that is closing holds its files for a moment.
+fn patiently(mut done: impl FnMut() -> bool) -> bool {
+    (0..100).any(|_| {
+        done() || {
+            std::thread::sleep(Duration::from_millis(50));
+            false
+        }
+    })
+}
+
+/// Move the saved order from the old name's folder, unless there is one already.
+fn keep_data(old: &Path, new: &Path) -> bool {
+    !old.exists() || new.exists() || patiently(|| std::fs::rename(old, new).is_ok())
+}
+
+/// Replace a copy installed under the old name: close it, keep its order and remove it.
+/// Returns if it started with Windows, or None when there is no such copy.
+fn take_over() -> Option<bool> {
+    let home = folder("LOCALAPPDATA", OLD_NAME);
+    if !home.is_absolute() || !home.join("audiodeck-mini.exe").exists() {
+        return None;
+    }
+    let closed = patiently(|| {
+        // SAFETY: asks a window to close; if it is gone, the call only fails.
+        unsafe {
+            FindWindowW(OLD_VALUE, PCWSTR::null())
+                .map(|old| _ = PostMessageW(Some(old), WM_CLOSE, WPARAM(0), LPARAM(0)))
+                .is_err()
+        }
+    });
+    let kept = keep_data(&folder("APPDATA", OLD_NAME), &folder("APPDATA", NAME));
+    let started = starts(OLD_VALUE);
+    // SAFETY: deletes our own values by their constant names.
+    unsafe {
+        _ = RegDeleteKeyValueW(HKEY_CURRENT_USER, RUN_KEY, OLD_VALUE);
+        _ = RegDeleteKeyValueW(HKEY_CURRENT_USER, BLOCK_KEY, OLD_VALUE);
+    }
+    let removed = patiently(|| std::fs::remove_dir_all(&home).is_ok());
+    log(&format!(
+        "taken over from {OLD_NAME}: closed={closed} order kept={kept} removed={removed}"
+    ));
+    Some(started)
+}
+
 /// Run from a download: copy into place, start that copy, and tell the caller to exit.
 /// Returns false when already running from the installed place.
 pub fn install() -> std::io::Result<bool> {
@@ -212,6 +260,7 @@ pub fn install() -> std::io::Result<bool> {
         return Ok(false);
     }
     let first = !there.exists();
+    let started = take_over();
     std::fs::create_dir_all(there.parent().unwrap_or(&there))?;
     if let Err(e) = std::fs::copy(&here, &there) {
         if first {
@@ -221,16 +270,39 @@ pub fn install() -> std::io::Result<bool> {
         unsafe {
             MessageBoxW(
                 None,
-                w!("Choose Quit in the audiodeck-mini tray menu, then run this file again."),
-                w!("audiodeck-mini is still running"),
+                w!("Choose Quit in the Audex tray menu, then run this file again."),
+                w!("Audex is still running"),
                 MB_OK | MB_ICONINFORMATION,
             )
         };
         return Ok(true);
     }
-    if first {
+    if first && started.unwrap_or(true) {
         set_autostart(true);
     }
     std::process::Command::new(there).spawn()?;
     Ok(true)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_order_moves_to_the_new_name_once() {
+        let root = std::env::temp_dir().join(format!("audex-test-{}", std::process::id()));
+        let (old, new) = (root.join("old"), root.join("new"));
+        let order = new.join("config.json");
+        std::fs::create_dir_all(&old).unwrap();
+        std::fs::write(old.join("config.json"), "first").unwrap();
+        assert!(keep_data(&old, &new));
+        assert_eq!(std::fs::read_to_string(&order).unwrap(), "first");
+        assert!(!old.exists());
+        // An old copy that shows up later must not replace the order in use.
+        std::fs::create_dir_all(&old).unwrap();
+        std::fs::write(old.join("config.json"), "second").unwrap();
+        assert!(keep_data(&old, &new));
+        assert_eq!(std::fs::read_to_string(&order).unwrap(), "first");
+        std::fs::remove_dir_all(root).unwrap();
+    }
 }

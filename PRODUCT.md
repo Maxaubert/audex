@@ -1,4 +1,4 @@
-# audiodeck-mini
+# Audex
 
 <!-- impeccable:product-schema 1 -->
 
@@ -30,7 +30,9 @@ Settings window (approved 2026-12-19):
 - Ranked list of speakers and of microphones, reordered by dragging
 - Ignore a device, use it again, forget one that is gone
 - Start with Windows
-- What is in use now, headset dock state, the last switch
+- What is in use now
+- A docked or switched off A50 is greyed out like any unavailable device. The window and menu say nothing
+  about the dock: it is special to one headset (Max, 2026-12-20).
 - Built with Tauri and Svelte. Fonts are inside the app. No network use.
 
 Not included: equalizer, popups, renaming devices, pause, themes, a light mode.

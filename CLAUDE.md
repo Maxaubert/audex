@@ -1,15 +1,15 @@
-# audiodeck-mini
+# Audex
 
 ## Build, test, release
 - First: `npm ci` and `npm run build` in `ui/`. The exe contains `ui/dist`, so every cargo command needs it.
 - Lint: `npm run check` in `ui/`, `cargo fmt --check` and `cargo clippy --all-targets -- -D warnings`
-- Unit: `cargo test`, and `npm test` in `ui/`. `AUDIODECK_MENU_IMAGES=<folder> cargo test` also saves pictures of the tray menu.
+- Unit: `cargo test`, and `npm test` in `ui/`. `AUDEX_MENU_IMAGES=<folder> cargo test` also saves pictures of the tray menu.
 - Look at the window without the tray: `npm run dev` in `ui/` (`?docked`, `?few`, `?empty`, `?stopped`)
-- E2E: none. `audiodeck-mini.exe --list` prints what it would switch and changes nothing.
-- Build: `cargo build --release`   Artifact: `target/release/audiodeck-mini.exe`
+- E2E: none. `audex.exe --list` prints what it would switch and changes nothing.
+- Build: `cargo build --release`   Artifact: `target/release/audex.exe`
 - Known failures to tolerate: none
 - Version source: `Cargo.toml` (bump it in the PR)   Release: release.yml on push to main
-- Install locally: run the built exe (it copies itself to `%LOCALAPPDATA%\audiodeck-mini`). Quit the old one first.
+- Install locally: run the built exe (it copies itself to `%LOCALAPPDATA%\audex`). Quit the old one first.
 - Signing: unsigned
 
 ## Rules
