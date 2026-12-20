@@ -8,6 +8,10 @@ export type Icon = keyof typeof icons;
 export type Flow = 'Output' | 'Mic';
 export type State = 'live' | 'next' | 'ready' | 'away' | 'gone';
 
+/** In the order the window offers them; the first is the default. */
+export const THEMES = ['dark', 'light', 'cutout', 'foil', 'storybook'] as const;
+export type Theme = (typeof THEMES)[number];
+
 /** How a device is shown. Made in src/face.rs, so the tray menu shows the same. */
 export interface Face {
   title: string;
@@ -31,6 +35,7 @@ export interface Status {
   sound: Lane;
   mic: Lane;
   autostart: boolean;
+  theme: Theme;
 }
 
 export type Command =
@@ -38,7 +43,8 @@ export type Command =
   | { do: 'order'; flow: Flow; keys: string[] }
   | { do: 'ignore'; flow: Flow; key: string; on: boolean }
   | { do: 'forget'; flow: Flow; key: string }
-  | { do: 'autostart'; on: boolean };
+  | { do: 'autostart'; on: boolean }
+  | { do: 'theme'; theme: Theme };
 
 export interface Link {
   status(): Promise<Status | null>;

@@ -1,9 +1,11 @@
 //! Draws the tray menu with Direct2D into a bitmap. Sizes are pixels at 100% scaling,
 //! measured from the top left corner of the panel.
 
+use super::look::{Core, Font, Look, Plate, Scene, look};
 use crate::face::Face;
-use crate::panel::{Lane, State, Status};
+use crate::panel::{Lane, State, Status, Theme};
 use std::collections::HashMap;
+use std::mem::ManuallyDrop;
 use windows::Win32::Foundation::{RECT, SIZE};
 use windows::Win32::Graphics::Direct2D::Common::*;
 use windows::Win32::Graphics::Direct2D::*;
@@ -21,10 +23,14 @@ pub const MARGIN: f32 = 28.0;
 const FOOT: f32 = HEIGHT - 54.0;
 const LANES: [f32; 2] = [52.0, 144.0];
 const PLATE: f32 = 50.0;
-const SOUND: u32 = 0xff4fd8;
-const MIC: u32 = 0x35e6ff;
-const TEXT: u32 = 0xe8f6ff;
-const DIM: u32 = 0x9fb1c4;
+const FOIL: [(f32, u32); 6] = [
+    (0.0, 0xff7de4),
+    (0.22, 0xb58cff),
+    (0.42, 0x6fb6ff),
+    (0.58, 0x7af5ee),
+    (0.76, 0xb8a0ff),
+    (1.0, 0xff9be0),
+];
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Button {
@@ -107,63 +113,14 @@ fn colour(rgb: u32, a: f32) -> D2D1_COLOR_F {
     }
 }
 
-const TITLE: Font = Font {
-    family: w!("Chakra Petch"),
-    weight: DWRITE_FONT_WEIGHT_SEMI_BOLD,
-    size: 14.5,
-    spacing: 0.0,
-};
-const HEADING: Font = Font {
-    weight: DWRITE_FONT_WEIGHT_BOLD,
-    size: 12.5,
-    spacing: 1.7,
-    ..TITLE
-};
-const LABEL: Font = Font {
-    size: 13.0,
-    ..TITLE
-};
-const MONO: Font = Font {
-    family: w!("JetBrains Mono"),
-    weight: DWRITE_FONT_WEIGHT_NORMAL,
-    size: 11.0,
-    spacing: 0.0,
-};
-const CAPS: Font = Font {
-    size: 11.0,
-    spacing: 1.0,
-    ..MONO
-};
-
-#[derive(Clone, Copy)]
-struct Font {
-    family: windows::core::PCWSTR,
-    weight: DWRITE_FONT_WEIGHT,
-    size: f32,
-    spacing: f32,
-}
-
-macro_rules! font_file {
-    ($name:literal) => {
-        include_bytes!(concat!("../../ui/node_modules/@fontsource/", $name)).as_slice()
-    };
-}
-
-/// The same files the settings window uses.
-const FONTS: [&[u8]; 3] = [
-    font_file!("chakra-petch/files/chakra-petch-latin-600-normal.woff2"),
-    font_file!("chakra-petch/files/chakra-petch-latin-700-normal.woff2"),
-    font_file!("jetbrains-mono/files/jetbrains-mono-latin-400-normal.woff2"),
-];
-
 /// Windows can draw these fonts from memory once the web packing is taken off.
-fn load_fonts(write: &IDWriteFactory5) -> Result<IDWriteFontCollection1> {
+fn load_fonts(write: &IDWriteFactory5, files: &[&[u8]]) -> Result<IDWriteFontCollection1> {
     // SAFETY: the sizes match the buffers; the loader copies the data it is given.
     unsafe {
         let loader = write.CreateInMemoryFontFileLoader()?;
         write.RegisterFontFileLoader(&loader)?;
         let set = write.CreateFontSetBuilder()?;
-        for packed in FONTS {
+        for packed in files {
             let stream = write.UnpackFontFile(
                 DWRITE_CONTAINER_TYPE_WOFF2,
                 packed.as_ptr().cast(),
@@ -245,6 +202,7 @@ impl Drop for Bitmap {
 }
 
 pub struct Canvas {
+    look: &'static Look,
     factory: ID2D1Factory,
     target: ID2D1DCRenderTarget,
     write: IDWriteFactory5,
@@ -252,6 +210,7 @@ pub struct Canvas {
     icons: HashMap<String, ID2D1PathGeometry>,
     line: ID2D1StrokeStyle,
     dots: ID2D1StrokeStyle,
+    stitches: ID2D1StrokeStyle,
     bitmap: Option<Bitmap>,
     /// The picture without the moving lights. Drawing all of it for every frame took
     /// more than half of a processor core.
@@ -259,7 +218,8 @@ pub struct Canvas {
 }
 
 impl Canvas {
-    pub fn new() -> Result<Self> {
+    pub fn new(theme: Theme) -> Result<Self> {
+        let look = look(theme);
         // SAFETY: plain object creation with constant descriptions.
         unsafe {
             let factory: ID2D1Factory = D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, None)?;
@@ -275,7 +235,7 @@ impl Canvas {
             // ClearType needs a solid background, and this one has soft edges.
             target.SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
             let write: IDWriteFactory5 = DWriteCreateFactory(DWRITE_FACTORY_TYPE_ISOLATED)?;
-            let fonts = load_fonts(&write)?;
+            let fonts = load_fonts(&write, look.files)?;
             let ends = D2D1_STROKE_STYLE_PROPERTIES {
                 startCap: D2D1_CAP_STYLE_ROUND,
                 endCap: D2D1_CAP_STYLE_ROUND,
@@ -289,6 +249,11 @@ impl Canvas {
                 ..ends
             };
             let dots = factory.CreateStrokeStyle(&dotted, Some(&[0.0, 2.4]))?;
+            let sewn = D2D1_STROKE_STYLE_PROPERTIES {
+                dashStyle: D2D1_DASH_STYLE_CUSTOM,
+                ..Default::default()
+            };
+            let stitches = factory.CreateStrokeStyle(&sewn, Some(&[3.0, 3.0]))?;
             let paths: HashMap<String, String> =
                 serde_json::from_str(include_str!("../../ui/src/lib/icons.json"))
                     .unwrap_or_default();
@@ -297,6 +262,7 @@ impl Canvas {
                 icons.insert(name, geometry(&factory, &path)?);
             }
             Ok(Self {
+                look,
                 factory,
                 target,
                 write,
@@ -304,6 +270,7 @@ impl Canvas {
                 icons,
                 line,
                 dots,
+                stitches,
                 bitmap: None,
                 still: None,
             })
@@ -349,7 +316,8 @@ impl Canvas {
         scale: f32,
         draw: impl FnOnce() -> Result<()>,
     ) -> Result<()> {
-        // SAFETY: the device context and its bitmap live longer than this call.
+        // SAFETY: the device context and its bitmap live longer than this call. Everything
+        // that draws is called from here, between BeginDraw and EndDraw.
         unsafe {
             self.target.BindDC(dc, all)?;
             self.target.SetDpi(96.0 * scale, 96.0 * scale);
@@ -362,7 +330,7 @@ impl Canvas {
         }
     }
 
-    /// The lights that move: along the cable, and around the plate.
+    /// The light that runs along each cable.
     fn lights(&self, view: &View) -> Result<()> {
         let run = (view.time * 1.4).fract();
         for (lane, top) in [&view.status.sound, &view.status.mic]
@@ -370,14 +338,8 @@ impl Canvas {
             .zip(LANES)
         {
             if lane.now.is_some() {
-                self.disc(
-                    40.0 + run * 24.0,
-                    top + PLATE / 2.0,
-                    2.4,
-                    0xffffff,
-                    1.0 - run * 0.3,
-                )?;
-                self.comet(plate(top), view.time)?;
+                let x = 40.0 + run * 21.0;
+                self.disc(x, top + PLATE / 2.0, 2.2, self.look.light, 1.0)?;
             }
         }
         Ok(())
@@ -390,69 +352,84 @@ impl Canvas {
             let shade = rect(-grow, 8.0 - grow, WIDTH + grow, HEIGHT + 8.0 + grow);
             self.fill(shade, 12.0 + grow, 0x000000, 0.045)?;
         }
-        self.backdrop(body)?;
+        let [top, middle, bottom] = self.look.body;
+        let down = (at(0.0, 0.0), at(0.0, HEIGHT));
+        let stops = [(0.0, top, 1.0), (0.55, middle, 1.0), (1.0, bottom, 1.0)];
+        self.blend(body, 12.0, &stops, down)?;
+        self.inside(body, 12.0, || self.scene())?;
 
-        // SAFETY: drawing calls between BeginDraw and EndDraw, as in all of these methods.
-        unsafe {
-            // The patch board's holes, as in the settings window.
-            for row in 0..((FOOT / 18.0) as i32) {
-                for column in 0..16 {
-                    let hole = D2D1_ELLIPSE {
-                        point: at(17.0 + column as f32 * 18.0, 14.0 + row as f32 * 18.0),
-                        radiusX: 1.5,
-                        radiusY: 1.5,
-                    };
-                    self.target.FillEllipse(&hole, &self.brush(0x000000, 0.55)?);
-                }
-            }
-        }
-
-        self.text("AUDEX", HEADING, TEXT, 18.0, 26.0, 160.0)?;
+        let look = self.look;
+        self.text(look.name, look.heading, look.text, 18.0, 26.0, 160.0)?;
         let status = &view.status;
-        self.lane(&status.sound, "PLAYING ON", SOUND, LANES[0])?;
-        self.lane(&status.mic, "HEARING FROM", MIC, LANES[1])?;
+        self.lane(&status.sound, "Playing on", look.sound, LANES[0])?;
+        self.lane(&status.mic, "Hearing from", look.mic, LANES[1])?;
 
         for button in Button::ALL {
             self.button(button, view)?;
         }
-        self.outline(
-            rect(0.5, 0.5, WIDTH - 0.5, HEIGHT - 0.5),
-            11.5,
-            0xffffff,
-            0.14,
-            1.0,
-        )
+        let edge = rect(0.5, 0.5, WIDTH - 0.5, HEIGHT - 0.5);
+        self.outline(edge, 11.5, look.button, 0.16, 1.0)
     }
 
-    fn backdrop(&self, body: D2D_RECT_F) -> Result<()> {
-        let stop = |position, rgb| D2D1_GRADIENT_STOP {
-            position,
-            color: colour(rgb, 1.0),
-        };
-        let stops = [
-            stop(0.0, 0x18212d),
-            stop(0.55, 0x0e131a),
-            stop(1.0, 0x0a0d13),
-        ];
-        // SAFETY: see `draw`.
-        unsafe {
-            let stops = self.target.CreateGradientStopCollection(
-                &stops,
-                D2D1_GAMMA_2_2,
-                D2D1_EXTEND_MODE_CLAMP,
-            )?;
-            let down = D2D1_LINEAR_GRADIENT_BRUSH_PROPERTIES {
-                startPoint: at(0.0, 0.0),
-                endPoint: at(0.0, HEIGHT),
-            };
-            let brush = self.target.CreateLinearGradientBrush(&down, None, &stops)?;
-            self.target.FillRoundedRectangle(&round(body, 12.0), &brush);
+    fn scene(&self) -> Result<()> {
+        let all = rect(0.0, 0.0, WIDTH, HEIGHT);
+        match &self.look.scene {
+            Scene::Plain => Ok(()),
+            Scene::Hills { sun, edge, hills } => {
+                for i in 0..12 {
+                    self.disc(244.0, 52.0, 26.0 + i as f32 * 5.0, *sun, 0.028)?;
+                }
+                self.disc(244.0, 52.0, 25.0, *sun, 1.0)?;
+                for (n, [top, bottom, rim]) in hills.iter().enumerate() {
+                    let base = 92.0 + n as f32 * 48.0;
+                    let wave = |x: f32| {
+                        let turn = n as f32 * 2.1;
+                        (x * 0.017 + turn).sin() * 11.0 + (x * 0.041 + turn * 1.7).sin() * 4.5
+                    };
+                    let mut line = format!("M-4 {}", base + wave(-4.0));
+                    for x in (0..=WIDTH as i32 + 8).step_by(4) {
+                        line += &format!("L{x} {:.2}", base + wave(x as f32));
+                    }
+                    let hill = geometry(
+                        &self.factory,
+                        &format!("{line}L{} {HEIGHT}L-4 {HEIGHT}Z", WIDTH + 8.0),
+                    )?;
+                    // Its shadow on the paper behind.
+                    for i in 1..6 {
+                        self.stroke(&hill, 0x05020f, 0.07, i as f32 * 4.0, &self.line)?;
+                    }
+                    let stops = [(0.0, *top, 1.0), (1.0, *bottom, 1.0)];
+                    let brush =
+                        self.gradient(&stops, (at(0.0, base - 15.0), at(0.0, base + 70.0)))?;
+                    // SAFETY: see `frame`.
+                    unsafe { self.target.FillGeometry(&hill, &brush, None) };
+                    let line = geometry(&self.factory, &line)?;
+                    self.stroke(&line, *rim, *edge, 1.2, &self.line)?;
+                }
+                Ok(())
+            }
+            Scene::Lights => {
+                let bands = [
+                    (0.02, 0xff38c7, 0.0),
+                    (0.16, 0xb840ff, 0.55),
+                    (0.3, 0x2973ff, 0.12),
+                    (0.46, 0x2973ff, 0.62),
+                    (0.6, 0x1fe6ff, 0.5),
+                    (0.74, 0x1fe6ff, 0.0),
+                    (0.95, 0xff38c7, 0.7),
+                    (1.0, 0xb840ff, 0.6),
+                ];
+                self.blend(all, 0.0, &bands, (at(0.0, 0.0), at(WIDTH, 70.0)))?;
+                let dark = self.look.body[2];
+                let fade = [(0.0, dark, 0.0), (0.62, dark, 0.9), (1.0, dark, 1.0)];
+                self.blend(all, 0.0, &fade, (at(40.0, 0.0), at(0.0, HEIGHT)))
+            }
         }
-        Ok(())
     }
 
-    /// The device in use on a lit plate, and under it the one that takes over.
+    /// The device in use on its plate, and under it the one that takes over.
     fn lane(&self, lane: &Lane, words: &str, rgb: u32, top: f32) -> Result<()> {
+        let look = self.look;
         let (x, middle) = (28.0, top + PLATE / 2.0);
         let plate = plate(top);
         let next = lane
@@ -463,117 +440,256 @@ impl Canvas {
         let below = top + PLATE + 18.0;
         let branch = format!("M{x} {middle}V{}a8 8 0 0 0 8 8H62", below - 8.0);
         let branch = geometry(&self.factory, &branch)?;
-        self.stroke(&branch, 0x05080c, 1.0, 6.0, &self.line)?;
-        self.stroke(&branch, 0x4a5d78, 1.0, 2.6, &self.dots)?;
+        let (grey, wide, dotted) = look.branch;
+        if look.under.is_some() {
+            // A thin light edge, so a black groove shows on black paper.
+            self.stroke(&branch, 0xffffff, 0.14, wide + 1.6, &self.line)?;
+        }
+        let style = if dotted { &self.dots } else { &self.line };
+        self.stroke(&branch, grey, 1.0, wide, style)?;
 
         if let Some(face) = &lane.now {
             let cable = geometry(&self.factory, &format!("M{x} {middle}H64"))?;
-            for i in 1..6 {
-                self.stroke(&cable, rgb, 0.09, 3.0 + i as f32 * 2.4, &self.line)?;
+            if look.glow {
+                for i in 1..6 {
+                    self.stroke(&cable, rgb, 0.09, 3.0 + i as f32 * 2.4, &self.line)?;
+                }
             }
-            self.stroke(&cable, rgb, 1.0, 4.0, &self.line)?;
-            self.stroke(&cable, 0xffffff, 0.85, 1.2, &self.line)?;
-            for i in 1..9 {
-                self.outline(plate, 10.0, rgb, 0.055, i as f32 * 2.4)?;
+            if let Some((under, more)) = look.under {
+                self.stroke(&cable, under, 1.0, look.cable + more, &self.line)?;
             }
-            self.fill(plate, 10.0, 0x151b24, 1.0)?;
-            self.outline(plate, 10.0, rgb, 1.0, 1.5)?;
+            self.stroke(&cable, rgb, 1.0, look.cable, &self.line)?;
+            match look.core {
+                Core::None => {}
+                Core::Light => self.stroke(&cable, 0xffffff, 0.85, 1.2, &self.line)?,
+                Core::Stitches => self.stroke(&cable, 0x4a2f3f, 0.7, 1.4, &self.stitches)?,
+            }
+            self.plate(plate, rgb)?;
             self.device(face, words, rgb, top)?;
         } else {
-            self.fill(plate, 10.0, 0x0d1117, 1.0)?;
-            self.outline(plate, 10.0, 0x2a3542, 1.0, 1.0)?;
-            self.text("No device available", LABEL, DIM, 80.0, middle, 190.0)?;
+            self.fill(plate, look.corner, look.empty, 1.0)?;
+            self.outline(plate, look.corner, look.button, 0.18, 1.0)?;
+            self.text(
+                "No device available",
+                look.label,
+                look.dim,
+                80.0,
+                middle,
+                190.0,
+            )?;
         }
-        self.disc(
-            x,
-            middle,
-            9.5,
-            if lane.now.is_some() { rgb } else { 0x4a5d78 },
-            1.0,
-        )?;
-        self.disc(x, middle, 7.3, 0x05080c, 1.0)?;
-        self.disc(
-            x,
-            middle,
-            3.4,
-            if lane.now.is_some() { rgb } else { 0x4a5d78 },
-            1.0,
-        )?;
+        let rgb = if lane.now.is_some() { rgb } else { 0x777785 };
+        for (size, part) in [9.5, 7.0, 3.4].into_iter().zip(look.hub) {
+            self.disc(x, middle, size, part.unwrap_or(rgb), 1.0)?;
+        }
 
-        let chip = rect(64.0, below - 8.0, 96.0, below + 8.0);
-        self.fill(chip, 4.0, 0x0a0d13, 1.0)?;
-        self.outline(chip, 4.0, 0x4a5a70, 1.0, 1.0)?;
-        self.text("else", MONO, 0xd5e4f4, 66.8, below, 30.0)?;
+        let (fill, edge, ink, corner) = look.sign;
+        let wide = self.measure("else", look.small)?;
+        let sign = rect(64.0, below - 8.0, 64.0 + wide + 12.0, below + 8.0);
+        if let Some(fill) = fill {
+            self.fill(sign, corner, fill, 1.0)?;
+        }
+        if let Some(edge) = edge {
+            self.outline(sign, corner, edge, 1.0, 1.0)?;
+        }
+        self.text("else", look.small, ink, 70.0, below, 40.0)?;
         let then = next.map_or("nothing else to use", |i| &i.face.title);
-        self.text(then, LABEL, DIM, 104.0, below, WIDTH - 104.0 - 16.0)
+        let left = sign.right + 8.0;
+        self.text(then, look.label, look.dim, left, below, WIDTH - left - 16.0)
     }
 
-    /// A light that runs along the edge of the plate.
-    fn comet(&self, area: D2D_RECT_F, time: f32) -> Result<()> {
-        // SAFETY: see `draw`.
-        unsafe {
-            let edge = self
-                .factory
-                .CreateRoundedRectangleGeometry(&round(area, 10.0))?;
-            let length = edge.ComputeLength(None, 0.25)?;
-            let head = (time / 2.6).fract() * length;
-            let mut from = None;
-            for i in 0..=24 {
-                let along = (head - i as f32 * 2.2).rem_euclid(length);
-                let mut to = Vector2::default();
-                edge.ComputePointAtLength(along, None, 0.25, Some(&mut to), None)?;
-                if let Some(from) = from {
-                    let brush = self.brush(0xffffff, 1.0 - i as f32 / 25.0)?;
-                    // Flat ends: round ones overlap and show as beads.
-                    self.target.DrawLine(from, to, &brush, 2.0, None);
-                }
-                from = Some(to);
+    fn plate(&self, area: D2D_RECT_F, rgb: u32) -> Result<()> {
+        let corner = self.look.corner;
+        let grown = |by: f32| {
+            rect(
+                area.left - by,
+                area.top - by,
+                area.right + by,
+                area.bottom + by,
+            )
+        };
+        let down = (at(0.0, area.top), at(0.0, area.bottom));
+        if self.look.glow {
+            for i in 1..9 {
+                let light = grown(if self.look.plate == Plate::DoubleEdge {
+                    4.0
+                } else {
+                    0.0
+                });
+                self.outline(light, corner + 2.0, rgb, 0.05, i as f32 * 2.4)?;
             }
         }
-        Ok(())
+        match self.look.plate {
+            Plate::DoubleEdge => {
+                self.fill(grown(4.0), corner + 4.0, self.look.body[0], 1.0)?;
+                self.outline(grown(4.5), corner + 4.5, rgb, 0.6, 1.0)?;
+                self.fill(area, corner, 0x050507, 1.0)?;
+                self.outline(area, corner, rgb, 1.0, 1.6)
+            }
+            Plate::Solid => self.fill(area, corner, rgb, 1.0),
+            Plate::CutOut => {
+                // The paper around the hole: lit below, its shadow falls in from above.
+                let lit = rect(area.left, area.top, area.right, area.bottom + 1.2);
+                self.fill(lit, corner, 0xffffff, 0.28)?;
+                self.fill(area, corner, rgb, 1.0)?;
+                let shade = [
+                    (0.0, 0, 0.75),
+                    (0.1, 0, 0.42),
+                    (0.26, 0, 0.14),
+                    (0.5, 0, 0.0),
+                ];
+                self.blend(area, corner, &shade, down)
+            }
+            Plate::Foil => {
+                let stops = FOIL.map(|(place, rgb)| (place, rgb, 1.0));
+                let across = (
+                    at(area.left, area.top),
+                    at(area.right, area.top + (area.right - area.left) * 0.47),
+                );
+                self.blend(area, corner, &stops, across)?;
+                self.inside(area, corner, || {
+                    let mut x = area.left - 24.0;
+                    let brush = self.brush(0xffffff, 0.24)?;
+                    while x < area.right {
+                        let (from, to) = (at(x, area.bottom), at(x + 24.0, area.top));
+                        // SAFETY: see `frame`.
+                        unsafe { self.target.DrawLine(from, to, &brush, 2.0, None) };
+                        x += 10.0;
+                    }
+                    Ok(())
+                })
+            }
+            Plate::Paper => {
+                for i in 0..6 {
+                    let by = i as f32;
+                    let shade = rect(
+                        area.left - by,
+                        area.top + 5.0 - by,
+                        area.right + by,
+                        area.bottom + 5.0 + by,
+                    );
+                    self.fill(shade, corner + by, 0x1c0b35, 0.09)?;
+                }
+                self.fill(grown(2.5), corner + 2.5, rgb, 1.0)?;
+                self.blend(
+                    area,
+                    corner,
+                    &[(0.0, 0xfff4e2, 1.0), (1.0, 0xf6dfc4, 1.0)],
+                    down,
+                )
+            }
+        }
     }
 
     fn device(&self, face: &Face, words: &str, rgb: u32, top: f32) -> Result<()> {
-        self.icon(&face.icon, 0xffffff, 75.0, top + 12.0, 26.0)?;
-        self.text(words, CAPS, rgb, 112.0, top + 16.0, 160.0)?;
-        self.text(
-            &face.title,
-            TITLE,
-            TEXT,
-            112.0,
-            top + 32.5,
-            WIDTH - 112.0 - 26.0,
-        )
+        let look = self.look;
+        let over = look.words.unwrap_or(rgb);
+        self.icon(&face.icon, look.ink, 75.0, top + 12.0, 26.0)?;
+        self.text(words, look.small, over, 112.0, top + 16.0, 160.0)?;
+        let room = WIDTH - 112.0 - 26.0;
+        self.text(&face.title, look.title, look.ink, 112.0, top + 32.5, room)
     }
 
     fn button(&self, button: Button, view: &View) -> Result<()> {
         let area = button.area();
         let hover = view.hover == Some(button);
         let (words, icon, lit) = match button {
-            Button::Settings => ("Settings", "settings", 0xffffff),
-            Button::Quit => ("Quit", "quit", 0xff8f8f),
+            Button::Settings => ("Settings", "settings", self.look.button),
+            Button::Quit => ("Quit", "quit", self.look.quit),
         };
-        self.fill(area, 8.0, lit, if hover { 0.13 } else { 0.045 })?;
+        self.fill(area, 8.0, lit, if hover { 0.2 } else { 0.07 })?;
         self.outline(area, 8.0, lit, if hover { 0.35 } else { 0.1 }, 1.0)?;
         if view.focus == Some(button) {
-            self.outline(area, 8.0, 0xffffff, 1.0, 2.0)?;
+            self.outline(area, 8.0, self.look.button, 1.0, 2.0)?;
         }
-        let ink = if hover { lit } else { 0xc3d2e2 };
-        let width = 16.0 + 8.0 + self.measure(words, LABEL)?;
+        let ink = if hover { lit } else { self.look.text };
+        let width = 16.0 + 8.0 + self.measure(words, self.look.label)?;
         let left = (area.left + area.right - width) / 2.0;
         let middle = (area.top + area.bottom) / 2.0;
         self.icon(icon, ink, left, middle - 8.0, 16.0)?;
-        self.text(words, LABEL, ink, left + 24.0, middle, 80.0)
+        self.text(words, self.look.label, ink, left + 24.0, middle, 80.0)
     }
 
     fn brush(&self, rgb: u32, a: f32) -> Result<ID2D1SolidColorBrush> {
-        // SAFETY: see `draw`.
+        // SAFETY: see `frame`.
         unsafe { self.target.CreateSolidColorBrush(&colour(rgb, a), None) }
+    }
+
+    /// A brush that goes over the given colours: place from 0 to 1, colour, strength.
+    fn gradient(
+        &self,
+        stops: &[(f32, u32, f32)],
+        (from, to): (Vector2, Vector2),
+    ) -> Result<ID2D1LinearGradientBrush> {
+        let stops: Vec<D2D1_GRADIENT_STOP> = stops
+            .iter()
+            .map(|&(position, rgb, a)| D2D1_GRADIENT_STOP {
+                position,
+                color: colour(rgb, a),
+            })
+            .collect();
+        let line = D2D1_LINEAR_GRADIENT_BRUSH_PROPERTIES {
+            startPoint: from,
+            endPoint: to,
+        };
+        // SAFETY: see `frame`.
+        unsafe {
+            let stops = self.target.CreateGradientStopCollection(
+                &stops,
+                D2D1_GAMMA_2_2,
+                D2D1_EXTEND_MODE_CLAMP,
+            )?;
+            self.target.CreateLinearGradientBrush(&line, None, &stops)
+        }
+    }
+
+    fn blend(
+        &self,
+        area: D2D_RECT_F,
+        radius: f32,
+        stops: &[(f32, u32, f32)],
+        line: (Vector2, Vector2),
+    ) -> Result<()> {
+        let brush = self.gradient(stops, line)?;
+        // SAFETY: see `frame`.
+        unsafe {
+            self.target
+                .FillRoundedRectangle(&round(area, radius), &brush)
+        };
+        Ok(())
+    }
+
+    /// Draw only inside a shape with round corners.
+    fn inside(
+        &self,
+        area: D2D_RECT_F,
+        radius: f32,
+        draw: impl FnOnce() -> Result<()>,
+    ) -> Result<()> {
+        // SAFETY: see `frame`. The mask is released after the layer has been taken off.
+        unsafe {
+            let shape = self
+                .factory
+                .CreateRoundedRectangleGeometry(&round(area, radius))?;
+            let mut layer = D2D1_LAYER_PARAMETERS {
+                contentBounds: area,
+                geometricMask: ManuallyDrop::new(Some(shape.cast()?)),
+                maskAntialiasMode: D2D1_ANTIALIAS_MODE_PER_PRIMITIVE,
+                maskTransform: Matrix3x2::identity(),
+                opacity: 1.0,
+                ..Default::default()
+            };
+            self.target.PushLayer(&layer, None);
+            let drawn = draw();
+            self.target.PopLayer();
+            ManuallyDrop::drop(&mut layer.geometricMask);
+            drawn
+        }
     }
 
     fn fill(&self, area: D2D_RECT_F, radius: f32, rgb: u32, a: f32) -> Result<()> {
         let brush = self.brush(rgb, a)?;
-        // SAFETY: see `draw`.
+        // SAFETY: see `frame`.
         unsafe {
             self.target
                 .FillRoundedRectangle(&round(area, radius), &brush)
@@ -583,7 +699,7 @@ impl Canvas {
 
     fn outline(&self, area: D2D_RECT_F, radius: f32, rgb: u32, a: f32, width: f32) -> Result<()> {
         let brush = self.brush(rgb, a)?;
-        // SAFETY: see `draw`.
+        // SAFETY: see `frame`.
         unsafe {
             self.target
                 .DrawRoundedRectangle(&round(area, radius), &brush, width, None)
@@ -598,7 +714,7 @@ impl Canvas {
             radiusY: radius,
         };
         let brush = self.brush(rgb, a)?;
-        // SAFETY: see `draw`.
+        // SAFETY: see `frame`.
         unsafe { self.target.FillEllipse(&disc, &brush) };
         Ok(())
     }
@@ -612,7 +728,7 @@ impl Canvas {
         style: &ID2D1StrokeStyle,
     ) -> Result<()> {
         let brush = self.brush(rgb, a)?;
-        // SAFETY: see `draw`.
+        // SAFETY: see `frame`.
         unsafe { self.target.DrawGeometry(path, &brush, width, style) };
         Ok(())
     }
@@ -623,7 +739,7 @@ impl Canvas {
             return Ok(());
         };
         let s = size / 48.0;
-        // SAFETY: see `draw`.
+        // SAFETY: see `frame`.
         unsafe {
             let mut before = Matrix3x2::default();
             self.target.GetTransform(&mut before);
@@ -703,7 +819,7 @@ impl Canvas {
         let layout = self.layout(words, font, width)?;
         let mut metrics = DWRITE_TEXT_METRICS::default();
         let brush = self.brush(rgb, 1.0)?;
-        // SAFETY: see `draw`.
+        // SAFETY: see `frame`.
         unsafe {
             layout.GetMetrics(&mut metrics)?;
             self.target.DrawTextLayout(
@@ -778,7 +894,7 @@ fn geometry(factory: &ID2D1Factory, path: &str) -> Result<ID2D1PathGeometry> {
                     }
                     p = to(n[0], n[1]);
                     first = p;
-                    sink.BeginFigure(p, D2D1_FIGURE_BEGIN_HOLLOW);
+                    sink.BeginFigure(p, D2D1_FIGURE_BEGIN_FILLED);
                     open = true;
                     continue;
                 }
@@ -892,26 +1008,52 @@ mod tests {
             ("empty", View::new(Status::default()), 2.25),
             ("small", View::new(used), 1.0),
         ];
-        for (name, view, scale) in views {
-            let mut canvas = Canvas::new().unwrap();
-            let (_, size) = canvas.paint(&view, scale).unwrap();
-            // SAFETY: a 32 bit bitmap of exactly this many pixels.
-            let pixels = canvas.bitmap.as_mut().unwrap().pixels();
-            if let Ok(folder) = std::env::var("AUDEX_MENU_IMAGES") {
-                let mut file = b"BM".to_vec();
-                for n in [54 + pixels.len() as u32 * 4, 0, 54, 40] {
-                    file.extend(n.to_le_bytes());
-                }
-                file.extend(size.cx.to_le_bytes());
-                file.extend((-size.cy).to_le_bytes());
-                file.extend([1, 0, 32, 0]);
-                file.extend([0; 24]);
-                file.extend(pixels.iter().flat_map(|p| p.to_le_bytes()));
-                std::fs::write(format!("{folder}/{name}.bmp"), file).unwrap();
+        for theme in [
+            Theme::Dark,
+            Theme::Light,
+            Theme::Cutout,
+            Theme::Foil,
+            Theme::Storybook,
+        ] {
+            for (name, view, scale) in &views {
+                draws(theme, &format!("{theme:?}-{name}"), view, *scale);
             }
-            let middle = pixels[(size.cy / 2 * size.cx + size.cx / 2) as usize];
-            assert_eq!(middle >> 24, 0xff, "{name}: the panel must be solid");
-            assert_eq!(pixels[0] >> 24, 0, "{name}: the corner must be clear");
         }
+    }
+
+    fn draws(theme: Theme, name: &str, view: &View, scale: f32) {
+        let mut canvas = Canvas::new(theme).unwrap();
+        // Windows takes another font without a word when a name is wrong.
+        let look = canvas.look;
+        for font in [look.heading, look.title, look.label, look.small] {
+            let (mut place, mut found) = (0, Default::default());
+            // SAFETY: fills the two values.
+            unsafe {
+                let family = font.family;
+                canvas
+                    .fonts
+                    .FindFamilyName(family, &mut place, &mut found)
+                    .unwrap();
+                assert!(found.as_bool(), "{name}: {}", family.display());
+            }
+        }
+        let (_, size) = canvas.paint(view, scale).unwrap();
+        // SAFETY: a 32 bit bitmap of exactly this many pixels.
+        let pixels = canvas.bitmap.as_mut().unwrap().pixels();
+        if let Ok(folder) = std::env::var("AUDEX_MENU_IMAGES") {
+            let mut file = b"BM".to_vec();
+            for n in [54 + pixels.len() as u32 * 4, 0, 54, 40] {
+                file.extend(n.to_le_bytes());
+            }
+            file.extend(size.cx.to_le_bytes());
+            file.extend((-size.cy).to_le_bytes());
+            file.extend([1, 0, 32, 0]);
+            file.extend([0; 24]);
+            file.extend(pixels.iter().flat_map(|p| p.to_le_bytes()));
+            std::fs::write(format!("{folder}/{name}.bmp"), file).unwrap();
+        }
+        let middle = pixels[(size.cy / 2 * size.cx + size.cx / 2) as usize];
+        assert_eq!(middle >> 24, 0xff, "{name}: the panel must be solid");
+        assert_eq!(pixels[0] >> 24, 0, "{name}: the corner must be clear");
     }
 }

@@ -164,6 +164,7 @@ impl App {
             sound: lane(Flow::Output),
             mic: lane(Flow::Mic),
             autostart: files::autostart(),
+            theme: self.config.theme,
         };
         if self.told.as_ref() != Some(&status) {
             self.told = files::write_json(files::status_path(), &status).then_some(status);
@@ -176,6 +177,10 @@ impl App {
             // A new window: write the file even if nothing changed since the last one.
             Command::Refresh => self.told = None,
             Command::Autostart { on } => files::set_autostart(*on),
+            Command::Theme { theme } => {
+                self.config.theme = *theme;
+                files::save(&self.config);
+            }
             _ => {
                 let rows = self.rows();
                 panel::apply(&mut self.config.entries, &rows, command);

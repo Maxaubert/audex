@@ -1,0 +1,90 @@
+main[data-theme='light'] {
+  --font: 'Outfit', sans-serif;
+  --label: var(--font);
+  --ink: #17171b;
+  --soft: #5f5f6b;
+  --sound: #cc4f06;
+  --mic: #1767d2;
+  --r: 18px;
+  --shade: #17171b59;
+  color-scheme: light;
+  background: #fff;
+
+  h1 {
+    font-size: 22px;
+  }
+  h2 {
+    padding-left: 34px;
+    font-size: 18px;
+  }
+  h2::before {
+    display: none;
+  }
+
+  .plate {
+    background: #f0f0f3;
+  }
+  .next .plate {
+    background: color-mix(in srgb, var(--c) 20%, #fff);
+  }
+  .live .plate,
+  .out {
+    --ink: #fff;
+    --soft: #ffffffe0;
+    background: var(--c);
+  }
+  .out small {
+    color: #fff;
+  }
+  .next .note {
+    color: var(--soft);
+  }
+  .plate .icon svg {
+    stroke-width: 3.6;
+  }
+
+  .core {
+    stroke-width: 8;
+  }
+  .glow,
+  .hot {
+    display: none;
+  }
+  .rest {
+    stroke: #e3e3e9;
+    stroke-width: 8;
+  }
+  .ring {
+    fill: #fff;
+    stroke-width: 6;
+  }
+  .else {
+    padding: 0 8px 1px;
+    border-radius: 9px;
+    background: #e6e6ec;
+    color: #33333b;
+  }
+
+  .switch i {
+    background: #cfcfd8;
+  }
+  .switch i::after {
+    background: #fff;
+  }
+  .switch[aria-checked='true'] i {
+    background: var(--sound);
+  }
+
+  aside h2 {
+    padding: 0;
+    font-size: 16px;
+  }
+  aside {
+    background: #fff;
+    box-shadow: -1px -1px 0 #d2d2da;
+  }
+  .tip-text {
+    background: #17171b;
+    color: #fff;
+  }
+}

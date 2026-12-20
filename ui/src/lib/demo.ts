@@ -1,5 +1,6 @@
 // Example data for npm run dev and for the tests. Never loaded inside the app.
-// ?docked, ?few, ?empty and ?stopped show other situations.
+// ?docked, ?few, ?empty and ?stopped show other situations; ?theme=light another theme.
+import { THEMES } from './tray';
 import type { Command, Face, Flow, Icon, Item, Lane, Link, Status } from './tray';
 
 const make = (
@@ -35,6 +36,7 @@ export const example = (): Status => ({
     ],
   },
   autostart: true,
+  theme: 'dark',
 });
 
 /** The tray's rules, roughly: the first device that can be used is in use. */
@@ -53,6 +55,7 @@ function settle(lane: Lane, docked: boolean): void {
 
 export function makeDemo(query = new URLSearchParams()): Link & { dock(on: boolean): void } {
   const status = example();
+  status.theme = THEMES.find((t) => t === query.get('theme')) ?? 'dark';
   let docked = false;
   let tell: (status: Status | null) => void = () => {};
   const lane = (flow: Flow) => (flow === 'Output' ? status.sound : status.mic);
@@ -76,6 +79,7 @@ export function makeDemo(query = new URLSearchParams()): Link & { dock(on: boole
     },
     send: async (command: Command) => {
       if (command.do === 'autostart') status.autostart = command.on;
+      if (command.do === 'theme') status.theme = command.theme;
       if (command.do === 'ignore') {
         lane(command.flow).items.find((i) => i.key === command.key)!.ignored = command.on;
       }

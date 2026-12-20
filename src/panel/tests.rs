@@ -170,3 +170,34 @@ fn devices_with_the_same_short_title_show_their_full_names() {
     assert_eq!(l.now.unwrap().title, name("Speakers"));
     assert_eq!(l.items[1].face.title, name("Headphones"));
 }
+
+#[test]
+fn a_config_from_before_the_themes_keeps_its_order_and_is_dark() {
+    let old = serde_json::json!({ "entries": entries() }).to_string();
+    let config: crate::files::Config = serde_json::from_str(&old).unwrap();
+    assert_eq!(order(&config.entries), order(&entries()));
+    assert_eq!(config.theme, Theme::Dark);
+}
+
+#[test]
+fn a_theme_this_version_does_not_know_is_dark() {
+    let text = serde_json::json!({ "entries": entries(), "theme": "from the future" }).to_string();
+    let config: crate::files::Config = serde_json::from_str(&text).unwrap();
+    assert_eq!(config.entries.len(), entries().len());
+    assert_eq!(config.theme, Theme::Dark);
+}
+
+#[test]
+fn every_theme_the_window_offers_is_known_here() {
+    let page = include_str!("../../ui/src/lib/tray.ts");
+    let line = page.lines().find(|l| l.contains("THEMES = [")).unwrap();
+    let names: Vec<&str> = line.split('\'').skip(1).step_by(2).collect();
+    assert_eq!(names.len(), 5);
+    for name in names {
+        let command = format!(r#"{{"do":"theme","theme":"{name}"}}"#);
+        let Command::Theme { theme } = serde_json::from_str(&command).unwrap() else {
+            panic!("{name}");
+        };
+        assert_eq!(serde_json::to_value(theme).unwrap(), name);
+    }
+}

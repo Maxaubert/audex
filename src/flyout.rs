@@ -2,6 +2,7 @@
 //! (`--menu`), so the tray never loads the drawing libraries.
 
 mod draw;
+mod look;
 
 use crate::app::{TRAY_CLASS, WM_MENU_CLOSED, open_settings};
 use crate::{files, panel};
@@ -290,9 +291,10 @@ pub fn run(icon: RECT) -> Result<()> {
             Some((&raw mut animate).cast()),
             SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS(0),
         );
+        let status = read_status().unwrap_or_default();
         let menu = Menu {
-            canvas: Canvas::new()?,
-            view: View::new(read_status().unwrap_or_default()),
+            canvas: Canvas::new(status.theme)?,
+            view: View::new(status),
             scale,
             at: place(
                 &icon,

@@ -1,20 +1,23 @@
 # Settings window: spec and plan
 
-Status: approved and built, 2026-12-20. Design chosen: `docs/mockups/v/07-neon-patchbay.html`.
+Status: approved and built, 2026-12-20. The first design was `docs/mockups/v/07-neon-patchbay.html`;
+since 0.4.0 there are five themes, see [themes.md](themes.md).
 
 ## What it is
-A window that shows the two fallback orders as neon patch cables. Left to right: the first available device
+A window that shows the two fallback orders as patch cables. Left to right: the first available device
 gets the lit cable to "Playing on" (sound) or "Hearing from" (mic). Tauri 2 with Svelte 5.
 
 ## What it does
 - Drag a device sideways to change the order (Alt + arrow keys too).
-- Ignore a device, put it back, forget one that is not connected.
+- Ignore a device, put it back, forget one that is not connected. Ignored devices are in a drawer behind an icon
+  at the top right (0.4.0).
+- Choose a theme, in a second drawer. It shows at once, also in the tray menu (0.4.0).
 - Start with Windows.
 - Until 0.3.0 it also showed the last switch and where the headset is. Max took both out: the dock is special to
   one headset, so the program acts on it but does not show it. The log file still has both.
 - When the dock state or a device changes, the cable moves to the new device while the window is open.
 - More devices than fit: that row scrolls sideways.
-- Reduced motion (a Windows setting): no moving pulses.
+- Reduced motion (a Windows setting): no moving pulses, and one still picture as background.
 - Fonts are inside the app. No network use.
 
 ## How it opens
@@ -44,9 +47,20 @@ Windows one. A drawn panel in the same patch cable look:
 | Tray, idle CPU | under 0.1% of one core | 0 ms in 40 s |
 | Window open | about 100 to 150 MB RAM, freed on close | 160 to 205 MB, over the target. Freed on close. Nearly all of it is WebView2 itself; browser start options (GPU in process, no spare renderer, V8 lite mode) saved nothing that could be measured |
 | Window open, CPU | none set | about 12 to 27% of one core at 225% scaling, near 0 when it is not in front |
-| Menu open | none set | 17 MB, 4 to 5% of one core, open in about 60 ms |
+| Menu open | none set | 17 to 23 MB, 3 to 5% of one core, open in about 60 ms |
 | Exe size | under 12 MB | 3 MB |
 | Window shown | under 1.5 s after the click | 0.3 s |
+
+Each theme in 0.4.0, on the same PC in the same run (percent of one core, memory of all its processes):
+
+| Theme | Pointer still | Pointer moving | Not in front | Memory in front |
+|---|---|---|---|---|
+| 0.3.0, to compare | 18 to 21% | 32 to 36% | 0.4% | 179 to 202 MB |
+| Dark | 13 to 18% | 12 to 27% | 0.6% | 176 to 207 MB |
+| Light | 17% | 27% | 0.7% | 171 to 203 MB |
+| Cut out | 19 to 31% | 51 to 61% | 0.2% | 144 to 150 MB |
+| Hologram foil | 16 to 32% | 21 to 36% | 0.6% | 178 to 211 MB |
+| Storybook | 12 to 23% | 46 to 53% | 0.7% | 143 to 148 MB |
 
 If the one-exe build pushes the tray over its RAM or CPU target, split it into two exes and say so.
 
@@ -59,4 +73,4 @@ If the one-exe build pushes the tray over its RAM or CPU target, split it into t
 6. Review, install on this PC, measure the targets, then ask to merge (version 0.2.0).
 
 ## Not included
-Equalizer, popups, renaming devices, pause, themes, a light mode.
+Equalizer, popups, renaming devices, pause.

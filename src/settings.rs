@@ -59,6 +59,26 @@ fn send(command: panel::Command) -> Result<(), String> {
     }
 }
 
+/// The saved theme, so the window has its colours from the first moment.
+fn theme() -> panel::Theme {
+    let text = std::fs::read_to_string(files::status_path()).unwrap_or_default();
+    serde_json::from_str::<panel::Status>(&text)
+        .unwrap_or_default()
+        .theme
+}
+
+/// The top of the theme's background in ui/src/themes.
+fn colour(theme: panel::Theme) -> tauri::window::Color {
+    use panel::Theme::*;
+    let (r, g, b) = match theme {
+        Dark => (0, 0, 0),
+        Light => (255, 255, 255),
+        Cutout | Foil => (8, 8, 13),
+        Storybook => (59, 31, 94),
+    };
+    tauri::window::Color(r, g, b, 255)
+}
+
 pub fn run() {
     // SAFETY: a named mutex held until the process ends.
     unsafe {
@@ -78,6 +98,7 @@ pub fn run() {
                     .min(f64::from(room.height) / scale / HEIGHT)
                     .min(1.0)
             });
+            let theme = theme();
             let window = WebviewWindowBuilder::new(app, "settings", WebviewUrl::default())
                 .title(panel::TITLE)
                 .inner_size(WIDTH * fit, HEIGHT * fit)
@@ -85,7 +106,8 @@ pub fn run() {
                 .maximizable(false)
                 .decorations(false)
                 .center()
-                .background_color(tauri::window::Color(10, 13, 19, 255))
+                .background_color(colour(theme))
+                .initialization_script(format!("window.theme={}", serde_json::json!(theme)))
                 .data_directory(files::webview_dir())
                 .build()
                 .inspect_err(|e| files::log(&format!("settings window: {e}")))?;

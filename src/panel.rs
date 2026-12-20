@@ -40,11 +40,38 @@ pub struct Lane {
     pub items: Vec<Item>,
 }
 
+/// How the window and the menu look. The names are also in ui/src/lib/tray.ts.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase", from = "String")]
+pub enum Theme {
+    #[default]
+    Dark,
+    Light,
+    Cutout,
+    Foil,
+    Storybook,
+}
+
+impl From<String> for Theme {
+    /// A name from a newer version must not make the whole config unreadable.
+    fn from(name: String) -> Self {
+        match name.as_str() {
+            "light" => Theme::Light,
+            "cutout" => Theme::Cutout,
+            "foil" => Theme::Foil,
+            "storybook" => Theme::Storybook,
+            _ => Theme::Dark,
+        }
+    }
+}
+
 #[derive(Clone, PartialEq, Debug, Default, Serialize, Deserialize)]
 pub struct Status {
     pub sound: Lane,
     pub mic: Lane,
     pub autostart: bool,
+    #[serde(default)]
+    pub theme: Theme,
 }
 
 /// A change the user made in the window. Devices are named by key, never by position,
@@ -69,6 +96,9 @@ pub enum Command {
     },
     Autostart {
         on: bool,
+    },
+    Theme {
+        theme: Theme,
     },
 }
 
@@ -178,7 +208,7 @@ pub fn apply(entries: &mut Vec<Entry>, rows: &[Row], command: &Command) {
                 entries.remove(i);
             }
         }
-        Command::Refresh | Command::Autostart { .. } => {}
+        Command::Refresh | Command::Autostart { .. } | Command::Theme { .. } => {}
     }
 }
 

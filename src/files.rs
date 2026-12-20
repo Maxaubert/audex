@@ -1,6 +1,7 @@
 //! Config, log, start with Windows and self-install.
 
 use crate::core::{Entry, import_audiodeck};
+use crate::panel::Theme;
 use serde::{Deserialize, Serialize};
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -32,6 +33,8 @@ fn folder(variable: &str, name: &str) -> PathBuf {
 pub struct Config {
     #[serde(default)]
     pub entries: Vec<Entry>,
+    #[serde(default)]
+    pub theme: Theme,
     /// Taken over from AudioDeck and not yet written to disk.
     #[serde(skip)]
     pub imported: bool,
@@ -77,7 +80,7 @@ pub fn load() -> Config {
             Config {
                 imported: !entries.is_empty(),
                 entries,
-                read_only: false,
+                ..Config::default()
             }
         }
         Err(e) => {
