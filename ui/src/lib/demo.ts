@@ -34,9 +34,7 @@ export const example = (): Status => ({
       make('Line (2- A50 Stream Out)', 'A50 Stream Out', 'mic', 'ready', true),
     ],
   },
-  headset: 'in use',
   autostart: true,
-  last_switch: '23:31, headset lifted',
 });
 
 /** The tray's rules, roughly: the first device that can be used is in use. */
@@ -65,8 +63,6 @@ export function makeDemo(query = new URLSearchParams()): Link & { dock(on: boole
   };
   const dock = (on: boolean) => {
     docked = on;
-    status.headset = on ? 'docked' : 'in use';
-    status.last_switch = on ? '23:32, headset docked' : '23:33, headset lifted';
     update();
   };
   if (query.has('docked')) dock(true);

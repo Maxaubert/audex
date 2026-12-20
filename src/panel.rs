@@ -6,8 +6,8 @@ use crate::face::{Face, face};
 use serde::{Deserialize, Serialize};
 
 /// The settings window's title, which is also how the tray finds it.
-pub const TITLE: &str = "audiodeck-mini settings";
-pub const MENU_TITLE: &str = "audiodeck-mini menu";
+pub const TITLE: &str = "Audex settings";
+pub const MENU_TITLE: &str = "Audex menu";
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -44,11 +44,7 @@ pub struct Lane {
 pub struct Status {
     pub sound: Lane,
     pub mic: Lane,
-    /// "in use", "docked", "off", or "none" when no A50 base has answered.
-    pub headset: String,
     pub autostart: bool,
-    /// For example "23:31, headset lifted".
-    pub last_switch: Option<String>,
 }
 
 /// A change the user made in the window. Devices are named by key, never by position,
@@ -183,25 +179,6 @@ pub fn apply(entries: &mut Vec<Entry>, rows: &[Row], command: &Command) {
             }
         }
         Command::Refresh | Command::Autostart { .. } => {}
-    }
-}
-
-/// Why the headset came or went, in the window's words.
-pub fn headset_change(before: &Headset, now: &Headset) -> &'static str {
-    match (now.away(), now.docked, before.docked) {
-        (true, Some(true), _) => "headset docked",
-        (true, ..) => "headset switched off",
-        (false, _, Some(true)) => "headset lifted",
-        (false, ..) => "headset switched on",
-    }
-}
-
-pub fn headset_word(headset: &Headset) -> &'static str {
-    match headset.docked {
-        None => "none",
-        Some(true) => "docked",
-        Some(false) if headset.away() => "off",
-        Some(false) => "in use",
     }
 }
 

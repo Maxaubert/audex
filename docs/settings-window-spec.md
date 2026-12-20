@@ -10,7 +10,8 @@ gets the lit cable to "Playing on" (sound) or "Hearing from" (mic). Tauri 2 with
 - Drag a device sideways to change the order (Alt + arrow keys too).
 - Ignore a device, put it back, forget one that is not connected.
 - Start with Windows.
-- Headset dock state and the last switch.
+- Until 0.3.0 it also showed the last switch and where the headset is. Max took both out: the dock is special to
+  one headset, so the program acts on it but does not show it. The log file still has both.
 - When the dock state or a device changes, the cable moves to the new device while the window is open.
 - More devices than fit: that row scrolls sideways.
 - Reduced motion (a Windows setting): no moving pulses.
@@ -24,16 +25,16 @@ Closing the window ends its process.
 Changed 2026-12-20: Max asked for a styled menu, with Wind's flyout as inspiration, in place of the plain
 Windows one. A drawn panel in the same patch cable look:
 - Sound and mic: the device in use on a lit plate, and under it "else" with the one that takes over.
-- Where the headset is, Settings, Quit. It follows changes while it is open.
+- Settings, Quit. It follows changes while it is open.
 - Closes on a click elsewhere, Esc, or a second click on the icon. Tab, arrows, Enter work.
 - Its own short process (`--menu`), drawn with Direct2D, so the tray itself stays as small as before.
 - Not included: names for screen readers.
 
 ## How it is built
-- One exe, as today. `audiodeck-mini.exe --settings` is the window; the tray starts it.
+- One exe, as today. `audex.exe --settings` is the window; the tray starts it.
 - The tray stays the only program that writes the config and touches devices and the headset base.
 - The window sends each change to the tray (a window message). The tray saves it, then writes `status.json`
-  (order, device states, dock state, last switch). The window reads that file while it is open.
+  (order, device states). The window reads that file while it is open.
 - Needs the WebView2 runtime, which Windows 11 includes.
 
 ## Targets

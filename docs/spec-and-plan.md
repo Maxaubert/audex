@@ -1,4 +1,6 @@
-# audiodeck-mini: spec and plan
+# Audex: spec and plan
+
+Renamed from audiodeck-mini to Audex in 0.3.0, 2026-12-20, at Max's request.
 
 Date: 2026-12-19. Status: approved 2026-12-19, licence MIT. Built; the window and the drawn menu came in 0.2.0.
 
@@ -8,7 +10,7 @@ Switch speakers and microphone by priority, and use as little of the PC as possi
 
 ## Decided with Max
 
-- New public repo `Maxaubert/audiodeck-mini`, cloned to `Documents\Claude\Github\audiodeck-mini`.
+- New public repo, now `Maxaubert/audex`.
 - Rust, tray menu only, no web view. One exe. **Changed in 0.2.0:** a settings window and a drawn tray menu, see
   [settings-window-spec.md](settings-window-spec.md).
 - Ranks speakers and microphones. The top available device always wins. Sets the main and the calls device.
@@ -41,7 +43,7 @@ Switch speakers and microphone by priority, and use as little of the PC as possi
 - **Loop guard:** if another program changes the default back 3 times in 60 s, stop for 60 s and log it.
   Ignored devices are never picked. Unranked new devices go to the bottom. So a device that another program
   forces (Oculus, Steam Streaming) is overridden.
-- **Config:** `%APPDATA%\audiodeck-mini\config.json`. First run imports AudioDeck's order and names list,
+- **Config:** `%APPDATA%\audex\config.json`. First run imports AudioDeck's order and names list,
   keeping only one entry per physical device.
 - **Log:** a small capped file: switches and errors only.
 
@@ -90,7 +92,7 @@ Devices that are not connected keep their rank and show "(not connected)".
 2. Core logic with tests first: ranking, identity, loop guard, A50 frame parsing (the frames above).
 3. Windows audio layer: list, events, set default.
 4. A50 listener.
-5. Tray menu, config, import, start with Windows, self-copy to `%LOCALAPPDATA%\audiodeck-mini`.
+5. Tray menu, config, import, start with Windows, self-copy to `%LOCALAPPDATA%\audex`.
 6. Measure against the targets. Release a PR build, install it, then ask to merge.
 7. **Switch over:** quit AudioDeck and turn off its autostart, then start audiodeck-mini. Use it a few days.
 8. **Cleanup, each with its own yes:** uninstall AudioDeck, then Equalizer APO (restart may be needed).

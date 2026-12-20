@@ -3,7 +3,7 @@
   import Glyph from './Glyph.svelte';
   import { note } from './note';
   import Pulses from './Pulses.svelte';
-  import type { Item, Lane, Status } from './tray';
+  import type { Item, Lane } from './tray';
   import { wheel } from './wheel';
   import {
     HEIGHT,
@@ -24,12 +24,11 @@
     outlet: string;
     mic?: boolean;
     lane: Lane;
-    headset: Status['headset'];
     order: (keys: string[]) => void;
     ignore: (key: string) => void;
     forget: (key: string) => void;
   }
-  let { title, outlet, mic = false, lane, headset, order, ignore, forget }: Props = $props();
+  let { title, outlet, mic = false, lane, order, ignore, forget }: Props = $props();
 
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -69,7 +68,7 @@
     items.map((item, i) => ({
       item,
       at: place(item, i),
-      note: note(item, headset),
+      note: note(item),
     })),
   );
 
@@ -265,8 +264,8 @@
               <b>{item.title}</b>
               {#if item.detail && item.title.length < 16}<small>{item.detail}</small>{/if}
             </div>
-            <!-- Not connected: the grey says it; the words are in the label. -->
-            {#if item.state !== 'gone'}<div class="note">{note}</div>{/if}
+            <!-- Not available: the grey says it; the words are in the label. -->
+            {#if item.state !== 'gone' && item.state !== 'away'}<div class="note">{note}</div>{/if}
             {#if item.state === 'live' && !still}<div class="beam"><i></i></div>{/if}
           </div>
         </div>
@@ -560,15 +559,19 @@
   .away .name {
     color: #93a3b5;
   }
-  .gone .icon {
+  .gone .icon,
+  .away .icon {
     /* No line of text below, so the rest sits in the middle. */
     margin-top: 7px;
   }
-  .gone .top {
+  .gone .top,
+  .away .top {
     opacity: 0.7;
   }
   .gone:hover .top,
-  .gone:focus-within .top {
+  .gone:focus-within .top,
+  .away:hover .top,
+  .away:focus-within .top {
     opacity: 1;
   }
 

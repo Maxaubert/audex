@@ -1,4 +1,4 @@
-# audiodeck-mini
+# Audex
 
 A tray app for Windows that switches speakers and microphone by priority. It does only that,
 and uses as little of the PC as it can.
@@ -14,17 +14,18 @@ and uses as little of the PC as it can.
 
 ## Use
 
-1. Download `audiodeck-mini.exe` from the releases page and run it. It copies itself to
-   `%LOCALAPPDATA%\audiodeck-mini`, turns on start with Windows and shows a tray icon.
+1. Download `audex.exe` from the releases page and run it. It copies itself to
+   `%LOCALAPPDATA%\audex`, turns on start with Windows and shows a tray icon.
 2. Click the icon to open the settings window. Drag devices into the order you want, or ignore one.
 3. Right click the icon to see what is in use and what comes next, or to quit.
 
 The window needs the WebView2 runtime, which Windows 11 includes.
 
-To update, choose Quit in the tray menu and run the new exe. To remove it, turn off Start with Windows in the
-window, quit, and delete `%LOCALAPPDATA%\audiodeck-mini` and `%APPDATA%\audiodeck-mini`.
+To update, choose Quit in the tray menu and run the new exe. Until 0.3.0 this program was called audiodeck-mini;
+Audex closes that copy, keeps its order and removes it. To remove it, turn off Start with Windows in the
+window, quit, and delete `%LOCALAPPDATA%\audex` and `%APPDATA%\audex`.
 
-`audiodeck-mini.exe --list > list.txt` writes what it would switch and changes nothing. It does ask the A50 base for its battery state.
+`audex.exe --list > list.txt` writes what it would switch and changes nothing. It does ask the A50 base for its battery state.
 
 To build it, run `npm ci` and `npm run build` in `ui`, then `cargo build --release`.
 

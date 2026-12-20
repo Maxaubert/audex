@@ -1,4 +1,4 @@
-audiodeck-mini.exe contains these fonts.
+audex.exe contains these fonts.
 
 == Chakra Petch ==
 

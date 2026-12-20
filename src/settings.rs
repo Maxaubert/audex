@@ -32,7 +32,7 @@ fn status() -> Option<String> {
 /// Hand a change to the tray. It has been carried out when this returns.
 #[tauri::command(async)]
 fn send(command: panel::Command) -> Result<(), String> {
-    let tray = tray_window().ok_or("audiodeck-mini is not running")?;
+    let tray = tray_window().ok_or("Audex is not running")?;
     let text = serde_json::to_vec(&command).map_err(|e| e.to_string())?;
     let data = COPYDATASTRUCT {
         dwData: WINDOW_DATA,
@@ -55,14 +55,14 @@ fn send(command: panel::Command) -> Result<(), String> {
     if taken == 1 {
         Ok(())
     } else {
-        Err("audiodeck-mini did not answer".into())
+        Err("Audex did not answer".into())
     }
 }
 
 pub fn run() {
     // SAFETY: a named mutex held until the process ends.
     unsafe {
-        let _single = CreateMutexW(None, true, w!("Local\\audiodeck-mini-settings"));
+        let _single = CreateMutexW(None, true, w!("Local\\audex-settings"));
         if GetLastError() == ERROR_ALREADY_EXISTS {
             return;
         }

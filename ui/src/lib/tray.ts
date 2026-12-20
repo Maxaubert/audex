@@ -30,9 +30,7 @@ export interface Lane {
 export interface Status {
   sound: Lane;
   mic: Lane;
-  headset: 'in use' | 'docked' | 'off' | 'none';
   autostart: boolean;
-  last_switch: string | null;
 }
 
 export type Command =

@@ -10,7 +10,7 @@
   let status = $state.raw<Status | null>(null);
   let problem = $state('');
 
-  const STOPPED = 'audiodeck-mini is not running. Start it, then open this window again.';
+  const STOPPED = 'Audex is not running. Start it, then open this window again.';
 
   function show(next: Status | null) {
     // After the tray stops, the last known order stays on screen with the message.
@@ -64,12 +64,6 @@
     lanes.map((l) => ({ ...l, ignored: status?.[l.at].items.filter((i) => i.ignored) ?? [] })),
   );
 
-  const dock = {
-    'in use': ['Headset lifted', 'A50 dock'],
-    docked: ['Headset on the dock', 'A50 dock'],
-    off: ['Headset switched off', 'A50 dock'],
-    none: ['No dock found', 'No answer from an A50'],
-  };
 </script>
 
 <svelte:window
@@ -83,10 +77,9 @@
   {/each}
 
   <header data-tauri-drag-region>
-    <h1 data-tauri-drag-region>audiodeck-mini</h1>
-    <p class={['lcd', { bad: problem }]} role="status">
-      {problem || `LAST SWITCH ${status?.last_switch ?? 'none since start'}`}
-    </p>
+    <h1 data-tauri-drag-region>Audex</h1>
+    <!-- Always there, so a screen reader hears the problem when it comes. -->
+    <p class={{ lcd: problem }} role="status">{problem}</p>
     <div class="right">
       <button
         type="button"
@@ -114,7 +107,6 @@
         outlet={l.outlet}
         mic={l.flow === 'Mic'}
         lane={status[l.at]}
-        headset={status.headset}
         order={(keys) => send({ do: 'order', flow: l.flow, keys })}
         ignore={(key) => send({ do: 'ignore', flow: l.flow, key, on: true })}
         forget={(key) => send({ do: 'forget', flow: l.flow, key })}
@@ -122,18 +114,6 @@
     {/each}
 
     <footer>
-      <div class="panel dock {status.headset.replace(' ', '-')}">
-        <svg viewBox="0 0 66 84" aria-hidden="true">
-          <path class="stand" d="M33 34v40M12 76h42" />
-          <g>
-            <path d="M11 36v-9a22 22 0 0 1 44 0v9" />
-            <rect x="5" y="30" width="13" height="20" rx="6.5" />
-            <rect x="48" y="30" width="13" height="20" rx="6.5" />
-          </g>
-          <circle cx="33" cy="76" r="3" />
-        </svg>
-        <p><b>{dock[status.headset][0]}</b><small>{dock[status.headset][1]}</small></p>
-      </div>
       <div class="panel bins">
         {#each bins as l (l.flow)}
           <h3>{l.bin}</h3>
@@ -209,18 +189,11 @@
   .lcd {
     max-width: 430px;
     padding: 5px 12px;
-    border: 1px solid #1d4a38;
+    border: 1px solid #6b4a16;
     border-radius: 5px;
     font: 600 12px var(--mono);
-    color: #8dffc9;
-    background: #04120d;
-    text-shadow: 0 1px 8px #50ffaab3;
-  }
-  .lcd.bad {
-    border-color: #6b4a16;
     color: #ffc67d;
     background: #161004;
-    text-shadow: none;
   }
   .right {
     display: flex;
@@ -287,8 +260,6 @@
     right: 28px;
     bottom: 18px;
     display: grid;
-    grid-template-columns: 260px 1fr;
-    gap: 14px;
     height: 100px;
   }
   .panel {
@@ -298,59 +269,6 @@
     background: #0c1117;
     box-shadow: inset 0 2px 10px #0009;
   }
-  .dock {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    padding-left: 18px;
-  }
-  .dock svg {
-    width: 56px;
-    height: 74px;
-    overflow: visible;
-    fill: none;
-    stroke: #cfe2f5;
-    stroke-width: 2.4;
-    stroke-linecap: round;
-  }
-  .dock .stand {
-    stroke: #4a5a6d;
-    stroke-width: 7;
-  }
-  .dock rect {
-    fill: #1b2430;
-  }
-  .dock g {
-    transition: transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
-  }
-  .dock.docked g {
-    transform: translateY(21px);
-  }
-  .dock.off g,
-  .dock.none g {
-    opacity: 0.35;
-  }
-  .dock circle {
-    stroke: none;
-    fill: #39d98a;
-  }
-  .dock.docked circle {
-    fill: #ffb454;
-  }
-  .dock.off circle,
-  .dock.none circle {
-    fill: #6a7788;
-  }
-  .dock b {
-    display: block;
-    font-size: 14px;
-    font-weight: 600;
-  }
-  .dock small {
-    font: 400 12px var(--mono);
-    color: #9fb1c4;
-  }
-
   .bins {
     display: grid;
     grid-template-columns: auto 1fr;
