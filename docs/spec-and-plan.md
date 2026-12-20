@@ -1,6 +1,6 @@
 # audiodeck-mini: spec and plan
 
-Date: 2026-12-19. Status: approved 2026-12-19, licence MIT. No mini code yet.
+Date: 2026-12-19. Status: approved 2026-12-19, licence MIT. Built; the window and the drawn menu came in 0.2.0.
 
 ## Goal
 
@@ -9,12 +9,13 @@ Switch speakers and microphone by priority, and use as little of the PC as possi
 ## Decided with Max
 
 - New public repo `Maxaubert/audiodeck-mini`, cloned to `Documents\Claude\Github\audiodeck-mini`.
-- Rust, tray menu only, no web view. One exe.
+- Rust, tray menu only, no web view. One exe. **Changed in 0.2.0:** a settings window and a drawn tray menu, see
+  [settings-window-spec.md](settings-window-spec.md).
 - Ranks speakers and microphones. The top available device always wins. Sets the main and the calls device.
 - Astro A50 counts as gone when it is docked or switched off.
 - One row per headset: the Game output stands for it, the Voice output gets the calls device (same as
   AudioDeck PR #68).
-- Extras: start with Windows, ignore a device. No pause, popups, equalizer, renaming or settings window.
+- Extras: start with Windows, ignore a device. No pause, popups, equalizer or renaming.
 - Replaces AudioDeck. Equalizer APO is removed too.
 
 ## Targets (measured the same way as AudioDeck)
@@ -23,7 +24,7 @@ Switch speakers and microphone by priority, and use as little of the PC as possi
 |---|---|---|
 | RAM, private working set | 71 MB | under 5 MB |
 | CPU, idle | ~3% of one core | under 0.1% of one core |
-| Exe size | 107 MB installer | under 2 MB |
+| Exe size | 107 MB installer | under 2 MB (under 12 MB since 0.2.0) |
 | Switch after dock | ~3 s | under 1 s |
 
 ## How it works
@@ -60,7 +61,7 @@ Switch speakers and microphone by priority, and use as little of the PC as possi
 - Battery query: `02 0C 03 00 06 0C`, then zeros to 64 bytes.
 - State unknown (no answer): treat the headset as available, as AudioDeck does.
 
-### Tray menu
+### Tray menu (until 0.1.1)
 
 ```
 audiodeck-mini

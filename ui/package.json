@@ -1,0 +1,24 @@
+{
+  "name": "audiodeck-mini-ui",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "check": "svelte-check --fail-on-warnings",
+    "test": "vitest run",
+    "build": "vite build"
+  },
+  "devDependencies": {
+    "@fontsource/chakra-petch": "^5.3.1",
+    "@fontsource/jetbrains-mono": "^5.3.1",
+    "@sveltejs/vite-plugin-svelte": "^7.3.3",
+    "@tauri-apps/api": "^2.13.0",
+    "@testing-library/svelte": "^5.4.2",
+    "jsdom": "^31.3.0",
+    "svelte": "^5.62.0",
+    "svelte-check": "^4.8.1",
+    "typescript": "^6.0.3",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2"
+  }
+}

@@ -1,1 +1,10 @@
 target/
+node_modules/
+ui/dist/
+gen/
+# The other 23 designs stay on this PC; 07 was chosen.
+docs/mockups/*
+!docs/mockups/v/
+docs/mockups/v/*
+!docs/mockups/v/07-neon-patchbay.html
+.claude/

@@ -1,17 +1,27 @@
 //! The hidden window, the tray icon and its menu, and the decision to switch.
 
 use crate::audio::Audio;
-use crate::core::{self, A50_USB, Entry, Flow, Guard, Headset, Move, Row};
+use crate::core::{self, Entry, Flow, Guard, Headset, Row};
+use crate::panel::{self, Command, Status};
 use crate::{a50, files};
 use std::cell::RefCell;
 use std::sync::{Arc, Mutex};
-use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, WPARAM};
+use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
 use windows::Win32::Media::Audio::{eCommunications, eConsole, eMultimedia};
+use windows::Win32::System::DataExchange::COPYDATASTRUCT;
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::SystemInformation::GetTickCount64;
 use windows::Win32::UI::Shell::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
-use windows::core::{PCWSTR, Result, w};
+use windows::core::{HSTRING, PCWSTR, Result, w};
+
+/// How the settings window finds the tray, and marks the messages it sends.
+pub const TRAY_CLASS: PCWSTR = w!("audiodeck-mini");
+pub const WINDOW_DATA: usize = 0x4144_4d31;
+/// The drawn menu closed because something else was clicked.
+pub const WM_MENU_CLOSED: u32 = WM_APP + 4;
+/// A click on the icon closes an open menu first. Do not open it again for the same click.
+const SAME_CLICK_MS: u64 = 400;
 
 const WM_DEVICES: u32 = WM_APP + 1;
 const WM_HEADSET: u32 = WM_APP + 2;
@@ -24,6 +34,10 @@ const RETRY_TIMER: usize = 2;
 /// How long to wait for the headset base to say where the headset is.
 const GRACE_TIMER: usize = 3;
 const GRACE_MS: u64 = 8_000;
+/// Try again to add the tray icon.
+const TRAY_TIMER: usize = 4;
+/// The dock state can follow the power state by a moment; the reason is corrected until then.
+const REASON_MS: u64 = 3_000;
 
 struct App {
     audio: Audio,
@@ -34,26 +48,30 @@ struct App {
     /// Since when an A50 has been listed with its base still silent.
     unknown_since: Option<u64>,
     taskbar_created: u32,
+    last_switch: Option<Switch>,
+    /// What the status file says now.
+    told: Option<Status>,
+    menu_closed: u64,
+}
+
+struct Switch {
+    tick: u64,
+    clock: String,
+    reason: &'static str,
+    by_headset: bool,
 }
 
 thread_local! {
     static APP: RefCell<Option<App>> = const { RefCell::new(None) };
 }
 
-#[derive(Clone, Copy)]
-enum Action {
-    Shift(usize, Move),
-    Ignore(usize, bool),
-    Autostart,
-    Quit,
-}
-
-fn is_a50(row: &Row) -> bool {
-    core::usb_parts(&row.device.adapter).is_some_and(|(usb, _)| usb == A50_USB)
-}
-
 fn away(headset: Headset) -> impl Fn(&Row) -> bool {
-    move |row| headset.away() && is_a50(row)
+    move |row| headset.away() && row.is_a50()
+}
+
+fn find(title: &str) -> Option<HWND> {
+    // SAFETY: the title is a terminated string that lives through the call.
+    unsafe { FindWindowW(PCWSTR::null(), &HSTRING::from(title)) }.ok()
 }
 
 impl App {
@@ -68,8 +86,20 @@ impl App {
     }
 
     /// Put the best available device in place for speakers and microphone.
-    fn evaluate(&mut self, window: HWND) {
+    fn evaluate(&mut self, window: HWND, mut reason: &'static str) {
         let headset = self.headset.lock().map(|h| *h).unwrap_or_default();
+        // SAFETY: returns a number.
+        let now = unsafe { GetTickCount64() };
+        let by_headset = headset.away() != self.seen.away();
+        if by_headset {
+            reason = panel::headset_change(&self.seen, &headset);
+        } else if headset.docked == Some(true)
+            && let Some(last) = &mut self.last_switch
+            && last.by_headset
+            && now - last.tick < REASON_MS
+        {
+            last.reason = panel::headset_change(&self.seen, &headset);
+        }
         if headset != self.seen {
             files::log(&format!(
                 "headset docked={:?} state={:?}",
@@ -80,9 +110,7 @@ impl App {
         let mut rows = self.rows();
         let defaults = [Flow::Output, Flow::Mic].map(|f| self.audio.defaults(f).0);
         core::defaults_first(&mut rows, &defaults);
-        // SAFETY: returns a number.
-        let now = unsafe { GetTickCount64() };
-        if headset.docked.is_none() && rows.iter().any(is_a50) {
+        if headset.docked.is_none() && rows.iter().any(Row::is_a50) {
             self.unknown_since.get_or_insert(now);
         } else {
             self.unknown_since = None;
@@ -96,7 +124,7 @@ impl App {
                 continue;
             };
             // Better to wait than to switch to a headset that may be on its base.
-            if waiting && is_a50(row) {
+            if waiting && row.is_a50() {
                 // SAFETY: timer on our own window.
                 unsafe { SetTimer(Some(window), GRACE_TIMER, GRACE_MS as u32, None) };
                 continue;
@@ -104,7 +132,8 @@ impl App {
             let (main, calls) = self.audio.defaults(flow);
             let id = &row.device.id;
             let voice = row.voice.as_ref().unwrap_or(id);
-            if &main == id && &calls == voice {
+            let media = self.audio.default(flow, eMultimedia);
+            if &main == id && &media == id && &calls == voice {
                 continue;
             }
             if !self.guards[index].allow(id, now) {
@@ -125,9 +154,17 @@ impl App {
                 continue;
             }
             let mut result = Ok(());
-            if &main != id {
+            if &main != id || &media != id {
                 files::log(&format!("{flow:?} -> {}", row.device.name));
                 result = self.audio.set_default(id, &[eConsole, eMultimedia]);
+                if result.is_ok() && &main != id {
+                    self.last_switch = Some(Switch {
+                        tick: now,
+                        clock: files::clock(),
+                        reason,
+                        by_headset,
+                    });
+                }
             }
             if result.is_ok() && &calls != voice {
                 result = self.audio.set_default(voice, &[eCommunications]);
@@ -138,49 +175,45 @@ impl App {
         }
     }
 
-    /// Returns false when the app should quit.
-    fn apply(&mut self, action: Action) -> bool {
-        match action {
-            Action::Shift(i, how) => core::shift(&mut self.config.entries, i, how),
-            Action::Ignore(i, on) => {
-                if let Some(e) = self.config.entries.get_mut(i) {
-                    e.ignored = on;
-                }
-            }
-            Action::Autostart => files::set_autostart(!files::autostart()),
-            Action::Quit => return false,
+    /// Write the status for the window and the menu, if one is open.
+    fn tell(&mut self) {
+        if find(panel::TITLE).is_some() || find(panel::MENU_TITLE).is_some() {
+            self.write_status();
         }
-        files::save(&self.config);
-        true
     }
-}
 
-fn wide(text: &str) -> Vec<u16> {
-    // "&" marks a shortcut letter in menus, so a device name must double it.
-    text.replace('&', "&&").encode_utf16().chain([0]).collect()
-}
+    fn write_status(&mut self) {
+        let rows = self.rows();
+        let lane = |flow| {
+            let (main, _) = self.audio.defaults(flow);
+            panel::lane(&self.config.entries, &rows, flow, &main, &self.seen)
+        };
+        let last = self.last_switch.as_ref();
+        let status = Status {
+            sound: lane(Flow::Output),
+            mic: lane(Flow::Mic),
+            headset: panel::headset_word(&self.seen).into(),
+            autostart: files::autostart(),
+            last_switch: last.map(|s| format!("{}, {}", s.clock, s.reason)),
+        };
+        if self.told.as_ref() != Some(&status) {
+            self.told = files::write_json(files::status_path(), &status).then_some(status);
+        }
+    }
 
-/// # Safety
-/// `menu` must be a menu handle from CreatePopupMenu.
-unsafe fn item(menu: HMENU, flags: MENU_ITEM_FLAGS, id: usize, text: &str) {
-    let text = wide(text);
-    // SAFETY: the menu copies the string.
-    unsafe { _ = AppendMenuW(menu, flags, id, PCWSTR(text.as_ptr())) };
-}
-
-/// Menu ids are positions in `actions`, plus one (zero means "nothing chosen").
-/// # Safety
-/// As for `item`.
-unsafe fn command(
-    menu: HMENU,
-    actions: &mut Vec<Action>,
-    flags: MENU_ITEM_FLAGS,
-    text: &str,
-    action: Action,
-) {
-    actions.push(action);
-    // SAFETY: passed through.
-    unsafe { item(menu, flags, actions.len(), text) };
+    /// Carry out a change from the settings window.
+    fn apply(&mut self, command: &Command) {
+        match command {
+            // A new window: write the file even if nothing changed since the last one.
+            Command::Refresh => self.told = None,
+            Command::Autostart { on } => files::set_autostart(*on),
+            _ => {
+                let rows = self.rows();
+                panel::apply(&mut self.config.entries, &rows, command);
+                files::save(&self.config);
+            }
+        }
+    }
 }
 
 fn label(entry: &Entry, rows: &[Row], index: usize, entries: &[Entry]) -> String {
@@ -198,146 +231,69 @@ fn label(entry: &Entry, rows: &[Row], index: usize, entries: &[Entry]) -> String
     }
 }
 
-/// # Safety
-/// The returned menu must be destroyed by the caller.
-unsafe fn build_menu(app: &App, actions: &mut Vec<Action>) -> Result<HMENU> {
-    let rows = app.rows();
-    let entries = &app.config.entries;
-    // SAFETY: menus are created here and attached to `menu`, which the caller destroys.
-    unsafe {
-        let menu = CreatePopupMenu()?;
-        for (flow, title) in [(Flow::Output, "Speaker order"), (Flow::Mic, "Mic order")] {
-            let (main, _) = app.audio.defaults(flow);
-            let current = rows
-                .iter()
-                .find(|r| r.device.id == main)
-                .map_or("none", |r| r.device.name.as_str());
-            item(
-                menu,
-                MF_GRAYED,
-                0,
-                &format!(
-                    "{}: {current}",
-                    if flow == Flow::Output {
-                        "Speakers"
-                    } else {
-                        "Mic"
-                    }
-                ),
-            );
-
-            let order = CreatePopupMenu()?;
-            let ignored = CreatePopupMenu()?;
-            let mut number = 0;
-            let mut skipped = 0;
-            for (i, e) in entries.iter().enumerate().filter(|(_, e)| e.flow == flow) {
-                let name = label(e, &rows, i, entries);
-                if e.ignored {
-                    skipped += 1;
-                    command(
-                        ignored,
-                        actions,
-                        MF_STRING,
-                        &format!("Use again: {name}"),
-                        Action::Ignore(i, false),
-                    );
-                    continue;
-                }
-                number += 1;
-                let sub = CreatePopupMenu()?;
-                command(
-                    sub,
-                    actions,
-                    MF_STRING,
-                    "Move up",
-                    Action::Shift(i, Move::Up),
-                );
-                command(
-                    sub,
-                    actions,
-                    MF_STRING,
-                    "Move down",
-                    Action::Shift(i, Move::Down),
-                );
-                command(
-                    sub,
-                    actions,
-                    MF_STRING,
-                    "Move to top",
-                    Action::Shift(i, Move::Top),
-                );
-                command(sub, actions, MF_STRING, "Ignore", Action::Ignore(i, true));
-                item(
-                    order,
-                    MF_POPUP,
-                    sub.0 as usize,
-                    &format!("{number}. {name}"),
-                );
-            }
-            if skipped > 0 {
-                item(order, MF_SEPARATOR, 0, "");
-                item(order, MF_POPUP, ignored.0 as usize, "Ignored");
-            } else {
-                _ = DestroyMenu(ignored);
-            }
-            item(menu, MF_POPUP, order.0 as usize, title);
-        }
-        item(menu, MF_SEPARATOR, 0, "");
-        let checked = if files::autostart() {
-            MF_CHECKED
-        } else {
-            MF_UNCHECKED
-        };
-        command(
-            menu,
-            actions,
-            checked,
-            "Start with Windows",
-            Action::Autostart,
-        );
-        command(menu, actions, MF_STRING, "Quit", Action::Quit);
-        Ok(menu)
+/// Start this program again as one of its windows.
+fn start(args: &[String]) {
+    let started =
+        std::env::current_exe().and_then(|exe| std::process::Command::new(exe).args(args).spawn());
+    match started {
+        // SAFETY: lets the new window come to the front, because this click asked for it.
+        Ok(child) => unsafe { _ = AllowSetForegroundWindow(child.id()) },
+        Err(e) => files::log(&format!("window not started: {e}")),
     }
 }
 
-/// The menu runs its own message loop, so nothing is borrowed while it is open.
-fn show_menu(window: HWND) {
-    let mut actions = Vec::new();
-    // SAFETY: the menu is destroyed below.
-    let menu = APP.with_borrow(|app| {
-        app.as_ref()
-            .and_then(|a| unsafe { build_menu(a, &mut actions) }.ok())
-    });
-    let Some(menu) = menu else { return };
-    // SAFETY: standard tray menu sequence on our own window.
-    let chosen = unsafe {
-        let mut at = POINT::default();
-        _ = GetCursorPos(&mut at);
-        _ = SetForegroundWindow(window);
-        let id = TrackPopupMenu(
-            menu,
-            TPM_RETURNCMD | TPM_RIGHTBUTTON,
-            at.x,
-            at.y,
-            None,
-            window,
-            None,
-        );
-        _ = DestroyMenu(menu);
-        id.0 as usize
-    };
-    let Some(&action) = chosen.checked_sub(1).and_then(|i| actions.get(i)) else {
-        return;
-    };
-    let keep = APP.with_borrow_mut(|app| app.as_mut().is_none_or(|a| a.apply(action)));
-    // SAFETY: our own window.
-    unsafe {
-        if keep {
-            _ = PostMessageW(Some(window), WM_HEADSET, WPARAM(0), LPARAM(0));
-        } else {
-            _ = DestroyWindow(window);
+/// Bring the settings window to the front, or start it.
+pub fn open_settings() {
+    if let Some(open) = find(panel::TITLE) {
+        // SAFETY: a window found a moment ago; if it is gone, the calls only fail.
+        unsafe {
+            _ = ShowWindow(open, SW_RESTORE);
+            _ = SetForegroundWindow(open);
         }
+        return;
     }
+    start(&["--settings".into()]);
+}
+
+/// Open the drawn menu at the icon, or close it.
+fn open_menu(window: HWND) {
+    if let Some(open) = find(panel::MENU_TITLE) {
+        // SAFETY: asks the menu to close; if it is gone, the call only fails.
+        unsafe { _ = PostMessageW(Some(open), WM_CLOSE, WPARAM(0), LPARAM(0)) };
+        return;
+    }
+    let again = APP.with_borrow_mut(|app| {
+        app.as_mut().is_none_or(|a| {
+            a.write_status();
+            // SAFETY: returns a number.
+            let now = unsafe { GetTickCount64() };
+            now - a.menu_closed < SAME_CLICK_MS
+        })
+    });
+    if again {
+        return;
+    }
+    let icon = NOTIFYICONIDENTIFIER {
+        cbSize: size_of::<NOTIFYICONIDENTIFIER>() as u32,
+        hWnd: window,
+        uID: 1,
+        ..Default::default()
+    };
+    // SAFETY: plain queries; the pointer is the click, when the icon's place is not known.
+    let at = unsafe {
+        Shell_NotifyIconGetRect(&icon).unwrap_or_else(|_| {
+            let mut p = POINT::default();
+            _ = GetCursorPos(&mut p);
+            RECT {
+                left: p.x,
+                top: p.y,
+                right: p.x,
+                bottom: p.y,
+            }
+        })
+    };
+    let numbers = [at.left, at.top, at.right, at.bottom].map(|n| n.to_string());
+    start(&[&["--menu".to_string()][..], &numbers].concat());
 }
 
 /// Three bars of falling length (a ranked list), drawn at the tray's own size.
@@ -361,7 +317,16 @@ fn make_icon() -> Result<HICON> {
     unsafe { CreateIcon(None, side, side, 1, 32, mask.as_ptr(), colour.as_ptr()) }
 }
 
-fn tray(window: HWND, action: NOTIFY_ICON_MESSAGE) {
+/// Add the icon. Explorer can be too busy to answer at sign-in, so keep trying.
+fn add_icon(window: HWND) {
+    // A call that timed out may have worked, and then adding fails but changing does not.
+    if !tray(window, NIM_MODIFY) && !tray(window, NIM_ADD) {
+        // SAFETY: timer on our own window.
+        unsafe { SetTimer(Some(window), TRAY_TIMER, 2000, None) };
+    }
+}
+
+fn tray(window: HWND, action: NOTIFY_ICON_MESSAGE) -> bool {
     let mut data = NOTIFYICONDATAW {
         cbSize: size_of::<NOTIFYICONDATAW>() as u32,
         hWnd: window,
@@ -376,19 +341,48 @@ fn tray(window: HWND, action: NOTIFY_ICON_MESSAGE) {
     }
     // SAFETY: `data` is fully initialised; the shell copies the icon.
     unsafe {
-        _ = Shell_NotifyIconW(action, &data);
+        let done = Shell_NotifyIconW(action, &data).as_bool();
         _ = DestroyIcon(data.hIcon);
+        done
     }
 }
 
-fn evaluate(window: HWND) {
+fn evaluate(window: HWND, reason: &'static str) {
     APP.with(|app| {
         if let Ok(mut app) = app.try_borrow_mut()
             && let Some(app) = app.as_mut()
         {
-            app.evaluate(window);
+            app.evaluate(window, reason);
+            app.tell();
         }
     });
+}
+
+/// Take a command from the settings window. False when it is not one.
+/// # Safety
+/// `lparam` must come from WM_COPYDATA.
+unsafe fn receive(window: HWND, lparam: LPARAM) -> bool {
+    // SAFETY: Windows copied the structure and its bytes into this process for this call.
+    let bytes = unsafe {
+        let Some(data) = (lparam.0 as *const COPYDATASTRUCT).as_ref() else {
+            return false;
+        };
+        if data.dwData != WINDOW_DATA || data.lpData.is_null() {
+            return false;
+        }
+        std::slice::from_raw_parts(data.lpData.cast::<u8>(), data.cbData as usize)
+    };
+    let Ok(command) = serde_json::from_slice::<Command>(bytes) else {
+        return false;
+    };
+    let taken = APP.with(|app| {
+        app.try_borrow_mut()
+            .is_ok_and(|mut app| app.as_mut().map(|a| a.apply(&command)).is_some())
+    });
+    if taken {
+        evaluate(window, "order changed");
+    }
+    taken
 }
 
 unsafe extern "system" fn window_proc(
@@ -403,13 +397,33 @@ unsafe extern "system" fn window_proc(
             WM_DEVICES => {
                 SetTimer(Some(window), SETTLE_TIMER, SETTLE_MS, None);
             }
-            WM_HEADSET => evaluate(window),
+            WM_HEADSET => evaluate(window, "headset found"),
+            WM_COPYDATA => return LRESULT(receive(window, lparam) as isize),
             WM_TIMER => {
                 _ = KillTimer(Some(window), wparam.0);
-                evaluate(window);
+                match wparam.0 {
+                    TRAY_TIMER => add_icon(window),
+                    _ => evaluate(window, "devices changed"),
+                }
             }
-            WM_TRAY if matches!(lparam.0 as u32, WM_RBUTTONUP | WM_LBUTTONUP) => show_menu(window),
+            WM_TRAY if lparam.0 as u32 == WM_LBUTTONUP => open_settings(),
+            WM_TRAY if lparam.0 as u32 == WM_RBUTTONUP => open_menu(window),
+            WM_MENU_CLOSED => {
+                APP.with(|a| {
+                    if let Ok(mut a) = a.try_borrow_mut()
+                        && let Some(a) = a.as_mut()
+                    {
+                        a.menu_closed = GetTickCount64();
+                    }
+                });
+            }
             WM_DESTROY => {
+                // The windows are of no use without the tray.
+                for title in [panel::TITLE, panel::MENU_TITLE] {
+                    if let Some(open) = find(title) {
+                        _ = PostMessageW(Some(open), WM_CLOSE, WPARAM(0), LPARAM(0));
+                    }
+                }
                 tray(window, NIM_DELETE);
                 PostQuitMessage(0);
             }
@@ -420,7 +434,7 @@ unsafe extern "system" fn window_proc(
                         .is_ok_and(|a| a.as_ref().is_some_and(|a| a.taskbar_created == other))
                 });
                 if restarted {
-                    tray(window, NIM_ADD);
+                    add_icon(window);
                 }
                 return DefWindowProcW(window, message, wparam, lparam);
             }
@@ -433,7 +447,7 @@ pub fn run() -> Result<()> {
     // SAFETY: registers and creates one hidden window, then runs its message loop.
     unsafe {
         let instance = GetModuleHandleW(None)?;
-        let class = w!("audiodeck-mini");
+        let class = TRAY_CLASS;
         RegisterClassW(&WNDCLASSW {
             lpfnWndProc: Some(window_proc),
             hInstance: instance.into(),
@@ -470,9 +484,12 @@ pub fn run() -> Result<()> {
             guards: Default::default(),
             unknown_since: None,
             taskbar_created: RegisterWindowMessageW(w!("TaskbarCreated")),
+            last_switch: None,
+            told: None,
+            menu_closed: 0,
         };
         APP.set(Some(app));
-        tray(window, NIM_ADD);
+        add_icon(window);
         files::log("started");
         // Give the headset base a moment to answer before the first switch.
         SetTimer(Some(window), SETTLE_TIMER, 1000, None);

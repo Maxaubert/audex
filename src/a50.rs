@@ -209,11 +209,10 @@ pub fn spawn(window: isize, message: u32) -> Arc<Mutex<Headset>> {
         loop {
             if let Some(Ok(base)) = find_path().map(|p| Base::open(&p)) {
                 base.listen(&shared, &notify);
-                // Unplugged or asleep: forget what it said.
                 if let Ok(mut s) = shared.lock()
-                    && *s != Headset::default()
+                    && *s != s.after_outage()
                 {
-                    *s = Headset::default();
+                    *s = s.after_outage();
                     notify();
                 }
             }

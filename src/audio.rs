@@ -104,17 +104,21 @@ impl Audio {
 
     /// (main default id, calls default id); empty when there is none.
     pub fn defaults(&self, flow: Flow) -> (String, String) {
-        let get = |role| {
-            // SAFETY: plain COM calls; no default is an error we turn into "".
-            unsafe {
-                self.enumerator
-                    .GetDefaultAudioEndpoint(data_flow(flow), role)
-                    .and_then(|d| d.GetId())
-                    .map(take)
-                    .unwrap_or_default()
-            }
-        };
-        (get(eConsole), get(eCommunications))
+        (
+            self.default(flow, eConsole),
+            self.default(flow, eCommunications),
+        )
+    }
+
+    pub fn default(&self, flow: Flow, role: ERole) -> String {
+        // SAFETY: plain COM calls; no default is an error we turn into "".
+        unsafe {
+            self.enumerator
+                .GetDefaultAudioEndpoint(data_flow(flow), role)
+                .and_then(|d| d.GetId())
+                .map(take)
+                .unwrap_or_default()
+        }
     }
 
     pub fn set_default(&self, id: &str, roles: &[ERole]) -> Result<()> {
