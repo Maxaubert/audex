@@ -208,8 +208,10 @@ main[data-theme='storybook'] {
   aside h2 {
     font-size: 20px;
   }
+  aside .name {
+    font: 400 13px var(--font);
+  }
   aside h3,
-  aside .name,
   aside .back,
   aside p {
     font-weight: 800;

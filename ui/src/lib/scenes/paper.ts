@@ -161,7 +161,7 @@ export function paper(host: HTMLElement, look: Papers): Scene | null {
 
   let [x, y] = [0, 0];
   return {
-    pause: 16,
+    pause: 33,
     step(dt, pointer) {
       const to = (at: number, size: number) => (pointer.over ? (at / size) * 2 - 1 : 0);
       const [tx, ty] = [to(pointer.x, WIDE), to(pointer.y, HIGH)];

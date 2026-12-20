@@ -55,12 +55,15 @@ Each theme in 0.4.0, on the same PC in the same run (percent of one core, memory
 
 | Theme | Pointer still | Pointer moving | Not in front | Memory in front |
 |---|---|---|---|---|
-| 0.3.0, to compare | 18 to 21% | 32 to 36% | 0.4% | 179 to 202 MB |
-| Dark | 13 to 18% | 12 to 27% | 0.6% | 176 to 207 MB |
-| Light | 17% | 27% | 0.7% | 171 to 203 MB |
-| Cut out | 19 to 31% | 51 to 61% | 0.2% | 144 to 150 MB |
-| Hologram foil | 16 to 32% | 21 to 36% | 0.6% | 178 to 211 MB |
-| Storybook | 12 to 23% | 46 to 53% | 0.7% | 143 to 148 MB |
+| 0.3.0, to compare | 18 to 19% | 21 to 23% | 0.7% | 181 to 197 MB |
+| Dark | 10% | 21% | 0.4% | 178 to 205 MB |
+| Light | 28% | 37% | 0.2% | 173 to 204 MB |
+| Cut out | 14 to 26% | 25 to 39% | 0.2 to 1.5% | 145 to 148 MB |
+| Hologram foil | 28% | 32% | 0.4% | 179 to 204 MB |
+| Storybook | 10 to 18% | 23 to 32% | 0.3% | 142 to 145 MB |
+
+The same theme differs by 10 points or more from run to run, so this shows no real difference between them.
+The paper scenes took 46 to 61% with a moving pointer at 60 pictures per second, so they run at 30.
 
 If the one-exe build pushes the tray over its RAM or CPU target, split it into two exes and say so.
 
