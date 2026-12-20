@@ -1,46 +1,44 @@
-:root {
-  --mono: 'JetBrains Mono', Consolas, monospace;
-}
+/* Themes are outside the layers, so they always win from the parts they change. */
+@layer reset, parts;
 
-* {
-  box-sizing: border-box;
-  margin: 0;
-  padding: 0;
-}
+@layer reset {
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
 
-html,
-body {
-  height: 100%;
-  overflow: hidden;
-  background: #0a0d13;
-}
+  /* No background here: the window itself already has the colour of the theme. */
+  html,
+  body {
+    height: 100%;
+    overflow: hidden;
+  }
 
-body {
-  font-family: 'Chakra Petch', system-ui, sans-serif;
-  font-weight: 500;
-  color: #e8f6ff;
-  user-select: none;
-  -webkit-font-smoothing: antialiased;
-}
+  body {
+    user-select: none;
+    -webkit-font-smoothing: antialiased;
+  }
 
-button {
-  border: 0;
-  background: none;
-  font: inherit;
-  color: inherit;
-  cursor: pointer;
-}
+  button {
+    border: 0;
+    background: none;
+    font: inherit;
+    color: inherit;
+    cursor: pointer;
+  }
 
-button:focus-visible {
-  outline: 2px solid #fff;
-  outline-offset: 2px;
-}
+  button:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
+  }
 
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation: none !important;
-    transition: none !important;
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation: none !important;
+      transition: none !important;
+    }
   }
 }

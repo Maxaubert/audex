@@ -1,0 +1,224 @@
+/* Cream paper cards and stitched yarn, in front of hills at dusk. */
+main[data-theme='storybook'] {
+  --font: 'Young Serif', serif;
+  --label: 'Nunito', sans-serif;
+  --ink: #fff3e2;
+  --soft: #f3d3d6;
+  --sound: #ffb861;
+  --mic: #8fe3cf;
+  --r: 7px;
+  --paper: #fff4e2;
+  --pen: #3b1c4e;
+  --shade: #120818b8;
+  color-scheme: dark;
+  background: linear-gradient(#3b1f5e, #99467f 50%, #ee9077);
+
+  h1 {
+    font-size: 23px;
+    font-weight: 400;
+  }
+  h2 {
+    font-size: 19px;
+    font-weight: 400;
+  }
+  h2 span {
+    font-size: 13px;
+    font-weight: 600;
+  }
+  h2::before {
+    width: 11px;
+    height: 11px;
+  }
+
+  .plate {
+    --ink: var(--pen);
+    --soft: #75527f;
+    background: linear-gradient(170deg, #fff4e2, #f6dfc4);
+    box-shadow:
+      inset 0 1px 0 #fff,
+      0 3px 4px #1c0b3559,
+      0 12px 20px #1c0b358c;
+  }
+  .module:nth-child(odd) .plate {
+    rotate: -1deg;
+  }
+  .module:nth-child(even) .plate {
+    rotate: 1deg;
+  }
+  .next .plate {
+    box-shadow:
+      0 0 0 1.5px var(--c),
+      0 3px 4px #1c0b3559,
+      0 12px 20px #1c0b358c;
+  }
+  .live .plate {
+    box-shadow:
+      0 0 0 3px var(--c),
+      0 3px 4px #1c0b3559,
+      0 14px 24px #1c0b35a6;
+  }
+  .gone .plate,
+  .away .plate {
+    --ink: #fff;
+    --soft: #f1dcec;
+    background: linear-gradient(170deg, #8b6298, #6f4a84);
+    box-shadow:
+      0 3px 4px #1c0b3559,
+      0 10px 16px #1c0b3573;
+  }
+  .plate b {
+    font-size: 14.5px;
+    font-weight: 400;
+  }
+  .plate small,
+  .plate .top span,
+  .plate .top button,
+  .note {
+    font-weight: 800;
+  }
+  .plate .icon svg {
+    stroke-width: 2.6;
+  }
+  .plate .top button,
+  .back {
+    padding: 0 5px 1px;
+    border: 1.5px dashed #a27d9c;
+    border-radius: 4px;
+    background: none;
+  }
+  .back {
+    padding: 4px 10px;
+  }
+  .live .top button,
+  .next .top button,
+  .ready .top button {
+    color: #5a3369;
+  }
+  .gone .top button,
+  .away .top button {
+    border-color: #cdaed2;
+  }
+  .plate .top button:hover,
+  .back:hover {
+    background: var(--pen);
+    color: var(--paper);
+  }
+  .note {
+    border-radius: 9px;
+    color: var(--soft);
+  }
+  .live .note {
+    background: var(--c);
+    color: var(--pen);
+  }
+  .out {
+    --ink: var(--pen);
+    background: var(--c);
+    rotate: 1deg;
+    box-shadow:
+      inset 0 1px 0 #fff8,
+      0 3px 4px #1c0b3559,
+      0 12px 20px #1c0b358c;
+  }
+  .out small {
+    font-weight: 800;
+    color: inherit;
+  }
+  .out b {
+    font-size: 15px;
+    font-weight: 400;
+  }
+
+  .glow {
+    stroke: #1c0b35;
+    stroke-width: 8;
+    opacity: 0.5;
+    filter: blur(3px);
+    transform: translateY(5px);
+  }
+  .core {
+    stroke-width: 6;
+  }
+  /* The stitches. The length of a cable counts as 1 here. */
+  .hot {
+    stroke: #7a3b1f;
+    stroke-width: 1.6;
+    stroke-dasharray: 0.009 0.009;
+    opacity: 0.75;
+    animation: none;
+  }
+  .wires.end .hot {
+    stroke-dasharray: 7 7;
+  }
+  .mic .hot {
+    stroke: #1f6b5c;
+  }
+  .rest {
+    stroke: #f1dcec;
+    stroke-width: 2;
+    stroke-dasharray: 6 6;
+    opacity: 0.75;
+  }
+  .pulse {
+    width: 10px;
+    height: 10px;
+    background: radial-gradient(circle, #fff6e8 3.4px, #0000 4.2px);
+  }
+  .ring {
+    fill: var(--paper);
+    stroke-width: 5;
+  }
+  .dot {
+    fill: var(--pen);
+  }
+  .else {
+    padding: 0 6px 1px;
+    border-radius: 3px;
+    background: var(--paper);
+    font-weight: 800;
+    color: var(--pen);
+    box-shadow: 0 3px 5px #1c0b3580;
+  }
+
+  .switch {
+    font-weight: 800;
+  }
+  .switch i {
+    background: #4d2c68;
+    box-shadow: inset 0 2px 4px #1c0b3599;
+  }
+  .switch i::after {
+    background: #cdaed2;
+    box-shadow: 0 2px 3px #1c0b3580;
+  }
+  .switch[aria-checked='true'] i {
+    background: var(--sound);
+  }
+  .switch[aria-checked='true'] i::after {
+    background: var(--paper);
+  }
+
+  aside {
+    --ink: var(--pen);
+    --soft: #75527f;
+    color-scheme: light;
+    border-radius: 9px 0 0 0;
+    background: var(--paper);
+  }
+  aside h2 {
+    font-size: 20px;
+  }
+  aside .name {
+    font: 400 13px var(--font);
+  }
+  aside h3,
+  aside .back,
+  aside p {
+    font-weight: 800;
+  }
+  .tip-text {
+    background: var(--paper);
+    color: var(--pen);
+    font-weight: 800;
+  }
+}

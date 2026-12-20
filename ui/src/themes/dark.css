@@ -1,0 +1,88 @@
+main[data-theme='dark'] {
+  --font: 'Outfit', sans-serif;
+  --label: var(--font);
+  --ink: #f5f5f7;
+  --soft: #9c9ca7;
+  --sound: #ff8a3d;
+  --mic: #45b4ff;
+  --r: 10px;
+  color-scheme: dark;
+  background: #000;
+
+  h2::before {
+    width: 4px;
+    height: 18px;
+    border-radius: 2px;
+    box-shadow: 0 1px 10px 2px var(--c);
+  }
+
+  .plate {
+    background: #050507;
+    box-shadow: 0 0 0 1px #2d2d35;
+  }
+  .next .plate {
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--c) 65%, #0000);
+  }
+  .live .plate,
+  .out {
+    background: #050507;
+    box-shadow:
+      0 0 0 1.5px var(--c),
+      0 0 0 4px #000,
+      0 0 0 5px color-mix(in srgb, var(--c) 60%, #0000),
+      0 0 28px color-mix(in srgb, var(--c) 58%, #0000);
+  }
+  .live .note {
+    border-radius: 9px;
+    background: var(--c);
+    color: #08080b;
+  }
+
+  .glow {
+    stroke-width: 12;
+    opacity: 0.55;
+    filter: blur(5px);
+  }
+  .core {
+    stroke-width: 5;
+  }
+  .hot {
+    stroke: #fff;
+    stroke-width: 1.5;
+    opacity: 0.9;
+  }
+  .rest {
+    stroke: #3a3a44;
+    stroke-width: 4;
+    stroke-dasharray: 2 8;
+  }
+  .ring {
+    fill: #000;
+    stroke-width: 3;
+  }
+  .else {
+    background: #000;
+    color: var(--soft);
+  }
+
+  .switch i {
+    background: #33333c;
+  }
+  .switch i::after {
+    background: #a6a6b0;
+  }
+  .switch[aria-checked='true'] i {
+    background: var(--sound);
+  }
+  .switch[aria-checked='true'] i::after {
+    background: #08080b;
+  }
+
+  aside {
+    background: #101013;
+    box-shadow: -1px -1px 0 #34343c;
+  }
+  .tip-text {
+    background: #1d1d22;
+  }
+}

@@ -1,0 +1,193 @@
+/* Hologram foil in front of neon northern lights. */
+main[data-theme='foil'] {
+  --font: 'Tektur', sans-serif;
+  --label: var(--font);
+  --ink: #f6f6ff;
+  --soft: #b4b8d6;
+  --sound: #ff63dc;
+  --mic: #4be3ff;
+  --r: 8px;
+  --foil: linear-gradient(115deg, #ff7de4, #b58cff 22%, #6fb6ff 42%, #7af5ee 58%, #b8a0ff 76%, #ff9be0);
+  --sheen: repeating-linear-gradient(115deg, #ffffff3d 0 2px, #0000 2px 9px), var(--foil);
+  color-scheme: dark;
+  /* The same colours, for when the moving picture cannot be made. */
+  background: linear-gradient(100deg, #08080c 12%, #3b1c5c 34%, #17566e 60%, #0d0e1a 76%, #5c1c62);
+
+  h1 {
+    font-size: 19px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    background: var(--foil);
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  h2 {
+    font-size: 14.5px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  h2 span {
+    font-size: 12px;
+  }
+  h2::before {
+    width: 12px;
+    height: 12px;
+    border-radius: 2px;
+    background: var(--foil);
+  }
+
+  .plate {
+    padding: 7px 8px;
+    border: 1.5px solid #0000;
+    background:
+      linear-gradient(#10111c, #0a0b12) padding-box,
+      linear-gradient(#4b4f72 0 0) border-box;
+    box-shadow: 0 12px 22px #000a;
+  }
+  .next .plate {
+    background:
+      linear-gradient(#141526, #0a0b12) padding-box,
+      var(--foil) border-box;
+  }
+  .gone .plate,
+  .away .plate {
+    background:
+      linear-gradient(#0c0d15 0 0) padding-box,
+      linear-gradient(#2c2f47 0 0) border-box;
+  }
+  .live .plate,
+  .out {
+    --ink: #100c1e;
+    --soft: #2c2547;
+    background: var(--sheen);
+    background-origin: border-box;
+    box-shadow:
+      0 2px 28px var(--c),
+      inset 0 1px 0 #ffffffb0;
+  }
+  .plate b {
+    font-size: 12.5px;
+    font-weight: 700;
+  }
+  .out b {
+    font-size: 13.5px;
+  }
+  .out small {
+    font-weight: 700;
+    color: var(--soft);
+  }
+  .plate .icon svg {
+    stroke-width: 2.6;
+  }
+  .plate .top button {
+    padding: 1px 6px 2px;
+    border-radius: 3px;
+    background: #ffffff1c;
+    font-weight: 500;
+  }
+  .live .top button {
+    background: #100c1ed9;
+    color: #fff;
+  }
+  .plate .top button:hover {
+    background: #f6f6ff;
+    color: #100c1e;
+  }
+  .note {
+    border-radius: 3px;
+  }
+  .live .note {
+    background: #100c1e;
+    color: #fff;
+  }
+  .next .note {
+    background: var(--foil);
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+  .glow {
+    stroke-width: 13;
+    opacity: 0.4;
+    filter: blur(6px);
+  }
+  .core {
+    stroke-width: 6;
+  }
+  .hot {
+    stroke: #fff;
+    stroke-width: 2;
+    opacity: 0.9;
+  }
+  .rest {
+    stroke: #555a80;
+    stroke-width: 4;
+    stroke-dasharray: 7 7;
+    stroke-linecap: butt;
+  }
+  .pulse {
+    background: linear-gradient(#100c1e 0 0) center / 5px 5px no-repeat;
+  }
+  .ring {
+    fill: #0a0b12;
+    stroke-width: 4;
+  }
+  .dot {
+    fill: #fff;
+  }
+  .else {
+    border: 1px solid #0000;
+    border-radius: 3px;
+    background:
+      linear-gradient(#10111c 0 0) padding-box,
+      linear-gradient(#4b4f72 0 0) border-box;
+    font-weight: 500;
+  }
+  .else.on {
+    background:
+      linear-gradient(#10111c 0 0) padding-box,
+      var(--foil) border-box;
+  }
+
+  .switch {
+    font-weight: 500;
+  }
+  .switch i {
+    border: 1.5px solid #0000;
+    border-radius: 5px;
+    background:
+      linear-gradient(#0a0b12 0 0) padding-box,
+      var(--foil) border-box;
+  }
+  .switch i::after {
+    top: 1.5px;
+    left: 2px;
+    width: 19px;
+    border-radius: 3px;
+    background: #4b4f72;
+  }
+  .switch[aria-checked='true'] i::after {
+    left: 22px;
+    background: var(--foil);
+  }
+
+  .back {
+    border-radius: 5px;
+    background: none;
+    box-shadow: inset 0 0 0 1.5px currentColor;
+  }
+  .back:hover {
+    background: var(--ink);
+    color: #12101c;
+  }
+
+  aside {
+    border-radius: 10px 0 0 0;
+    background: #0f101b;
+    box-shadow: inset 1.5px 1.5px 0 #b58cff;
+  }
+  .tip-text {
+    border-radius: 4px;
+    background: #1a1b2c;
+  }
+}

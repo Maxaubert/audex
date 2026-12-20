@@ -266,7 +266,6 @@
             </div>
             <!-- Not available: the grey says it; the words are in the label. -->
             {#if item.state !== 'gone' && item.state !== 'away'}<div class="note">{note}</div>{/if}
-            {#if item.state === 'live' && !still}<div class="beam"><i></i></div>{/if}
           </div>
         </div>
       {/each}
@@ -276,7 +275,7 @@
   </div>
 
   {#if live >= 0}
-    <svg class="wires tip" width="36" height={HEIGHT} aria-hidden="true">
+    <svg class="wires tip end" width="36" height={HEIGHT} aria-hidden="true">
       <path class="glow" d={OUTLET} />
       <path class="core" d={OUTLET} />
       <path class="hot" d={OUTLET} />
@@ -290,367 +289,269 @@
 </section>
 
 <style>
-  section {
-    --c: #ff4fd8;
-    position: relative;
-    height: 220px;
-  }
-  section.mic {
-    --c: #35e6ff;
-  }
-  h2 {
-    display: flex;
-    gap: 12px;
-    align-items: center;
-    height: 26px;
-    padding-left: 28px;
-    font-size: 13px;
-    font-weight: 700;
-    letter-spacing: 0.2em;
-    text-transform: uppercase;
-  }
-  h2::before {
-    content: '';
-    width: 9px;
-    height: 9px;
-    border-radius: 50%;
-    background: var(--c);
-    box-shadow: 0 1px 10px 2px var(--c);
-  }
-  h2 span {
-    font: 400 12px var(--mono);
-    letter-spacing: 0;
-    text-transform: none;
-    color: #9fb1c4;
-  }
+  @layer parts {
+    section {
+      --c: var(--sound);
+      /* Outside a card, so never in the card's own ink. */
+      --focus: var(--ink);
+      position: relative;
+      height: 220px;
+    }
+    section.mic {
+      --c: var(--mic);
+    }
+    h2 {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      height: 26px;
+      padding-left: 28px;
+      font-size: 16px;
+      font-weight: 700;
+    }
+    h2::before {
+      content: '';
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--c);
+    }
+    h2 span {
+      font: 500 12.5px var(--label);
+      letter-spacing: 0;
+      text-transform: none;
+      color: var(--soft);
+    }
 
-  .scroll {
-    position: absolute;
-    left: 0;
-    /* Taller than the lane on both sides, so no glow is cut off. */
-    top: 10px;
-    padding-top: 16px;
-    width: 792px;
-    height: 222px;
-    overflow: auto hidden;
-    scrollbar-width: none;
-  }
-  .scroll.grabbing {
-    cursor: grabbing;
-  }
-  .scroll.more {
-    /* Modules fade out at the edge, so it shows that there are more. */
-    mask:
-      linear-gradient(90deg, #000 742px, #0003 792px) 0 0/100% 184px no-repeat,
-      linear-gradient(#000 0 0) 0 100%/calc(100% + 8px) 38px no-repeat;
-    /* Wider than the row and not clipped: its soft edge would darken the cable at the join. */
-    mask-clip: no-clip;
-  }
-  .board {
-    position: relative;
-    overflow-x: clip;
-  }
+    .scroll {
+      position: absolute;
+      left: 0;
+      /* Taller than the lane on both sides, so no glow is cut off. */
+      top: 10px;
+      padding-top: 16px;
+      width: 792px;
+      height: 222px;
+      overflow: auto hidden;
+      scrollbar-width: none;
+    }
+    .scroll.grabbing {
+      cursor: grabbing;
+    }
+    .scroll.more {
+      /* Modules fade out at the edge, so it shows that there are more. */
+      mask:
+        linear-gradient(90deg, #000 742px, #0003 792px) 0 0/100% 184px no-repeat,
+        linear-gradient(#000 0 0) 0 100%/calc(100% + 8px) 38px no-repeat;
+      /* Wider than the row and not clipped: its soft edge would darken the cable at the join. */
+      mask-clip: no-clip;
+    }
+    .board {
+      position: relative;
+      overflow-x: clip;
+    }
 
-  .wires {
-    position: absolute;
-    left: 0;
-    top: 0;
-    overflow: visible;
-    pointer-events: none;
-    fill: none;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-  }
-  .tip {
-    position: absolute;
-    left: 792px;
-    top: 26px;
-    height: 190px;
-    width: 36px;
-    /* Cut at the join only where the cable crosses it. */
-    clip-path: polygon(-20px -20px, 56px -20px, 56px 210px, 0 210px, 0 156px, -20px 156px);
-  }
-  .rest {
-    stroke: #41526a;
-    stroke-width: 4;
-    stroke-dasharray: 2 8;
-  }
-  .rest.under {
-    stroke: #05080c;
-    stroke-width: 9;
-    stroke-dasharray: none;
-  }
-  .glow {
-    stroke: var(--c);
-    stroke-width: 12;
-    opacity: 0.5;
-    filter: blur(6px);
-  }
-  .core {
-    stroke: var(--c);
-    stroke-width: 5;
-  }
-  .hot {
-    stroke: #fff;
-    stroke-width: 1.4;
-    opacity: 0.85;
-  }
-  .lit path {
-    stroke-dasharray: 1.001;
-    animation: draw 0.9s cubic-bezier(0.2, 0.8, 0.2, 1);
+    .wires {
+      position: absolute;
+      left: 0;
+      top: 0;
+      overflow: visible;
+      pointer-events: none;
+      fill: none;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    .tip {
+      position: absolute;
+      left: 792px;
+      top: 26px;
+      height: 190px;
+      width: 36px;
+      /* Cut at the join only where the cable crosses it. */
+      clip-path: polygon(-20px -20px, 56px -20px, 56px 210px, 0 210px, 0 156px, -20px 156px);
+    }
+    /* From the bottom up: what is not used, the light around the cable, the cable, its core. */
+    .rest.under {
+      stroke: none;
+    }
+    .glow,
+    .core {
+      stroke: var(--c);
+    }
+    .lit path {
+      stroke-dasharray: 1.001;
+      animation: draw 0.9s cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+    .ring {
+      stroke: var(--c);
+    }
+    .dot {
+      fill: var(--c);
+    }
+
+    .else {
+      position: absolute;
+      z-index: 1;
+      translate: -50% -50%;
+      padding: 0 4px 2px;
+      border-radius: 4px;
+      font: 600 11px var(--label);
+    }
+
+    .module {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 0;
+      height: 0;
+      outline: none;
+      cursor: grab;
+      touch-action: none;
+    }
+    .module.dragging {
+      z-index: 2;
+    }
+    .plate {
+      position: absolute;
+      left: -70px;
+      top: -58px;
+      width: 140px;
+      height: 116px;
+      padding: 8px 9px;
+      border-radius: var(--r);
+      text-align: center;
+      color: var(--ink);
+      transition:
+        box-shadow 0.4s,
+        scale 0.2s;
+    }
+    .dragging .plate {
+      scale: 1.06;
+    }
+    .module:focus-visible .plate {
+      outline: 2px solid var(--focus);
+      outline-offset: 6px;
+    }
+    .top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      height: 18px;
+      font: 600 11px var(--label);
+    }
+    .top > span:first-child {
+      color: var(--soft);
+    }
+    .top button {
+      padding: 1px 8px 2px;
+      border-radius: 11px;
+      background: color-mix(in srgb, currentColor 17%, transparent);
+    }
+    .top button:hover {
+      background: color-mix(in srgb, currentColor 34%, transparent);
+    }
+    .icon {
+      width: 32px;
+      height: 32px;
+      margin: 0 auto;
+    }
+    .name {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      height: 33px;
+      line-height: 1.15;
+    }
+    .name b {
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      line-clamp: 2;
+      overflow: hidden;
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+    .name small {
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+      font-family: var(--label);
+      font-size: 11.5px;
+      font-weight: 500;
+      color: var(--soft);
+    }
+    .note {
+      display: table;
+      margin: 1px auto 0;
+      padding: 0 8px 1px;
+      white-space: nowrap;
+      font: 700 11px/15px var(--label);
+    }
+
+    .gone .icon,
+    .away .icon {
+      /* No line of text below, so the rest sits in the middle. */
+      margin-top: 7px;
+      opacity: 0.45;
+    }
+    .gone .name,
+    .away .name,
+    .gone .top,
+    .away .top {
+      opacity: 0.7;
+    }
+    .gone:hover .top,
+    .gone:focus-within .top,
+    .away:hover .top,
+    .away:focus-within .top {
+      opacity: 1;
+    }
+
+    .out {
+      position: absolute;
+      left: 824px;
+      top: 67px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      width: 112px;
+      height: 76px;
+      padding: 6px;
+      border-radius: var(--r);
+      text-align: center;
+      color: var(--ink);
+    }
+    /* Nothing to play on. */
+    .out.dark {
+      filter: grayscale(1);
+      opacity: 0.6;
+    }
+    .out small {
+      font: 600 11px var(--label);
+      color: var(--c);
+    }
+    .out b {
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      line-clamp: 2;
+      overflow: hidden;
+      margin-top: 5px;
+      font-size: 13px;
+      line-height: 1.15;
+    }
+    .empty {
+      position: absolute;
+      left: 80px;
+      top: 68px;
+      font: 500 14px var(--label);
+      color: var(--soft);
+    }
   }
   @keyframes draw {
     from {
       stroke-dashoffset: 1.001;
     }
-  }
-  .ring {
-    fill: #05080c;
-    stroke: var(--c);
-    stroke-width: 3;
-  }
-  .dot {
-    fill: var(--c);
-  }
-
-  .else {
-    position: absolute;
-    translate: -50% -50%;
-    padding: 0 4px 2px;
-    border: 1px solid #4a5a70;
-    border-radius: 4px;
-    background: #0a0d13;
-    color: #d5e4f4;
-    font: 400 11px var(--mono);
-  }
-  .else.on {
-    border-color: var(--c);
-  }
-
-  .module {
-    position: absolute;
-    left: 0;
-    top: 0;
-    width: 0;
-    height: 0;
-    outline: none;
-    cursor: grab;
-    touch-action: none;
-  }
-  .module.dragging {
-    z-index: 2;
-  }
-  .plate {
-    position: absolute;
-    left: -70px;
-    top: -58px;
-    width: 140px;
-    height: 116px;
-    padding: 8px 9px;
-    border-radius: 10px;
-    text-align: center;
-    background: linear-gradient(170deg, #232c38, #12171f 70%);
-    box-shadow:
-      inset 0 1px 0 #ffffff24,
-      0 10px 16px #0009,
-      0 0 0 1px #2f3b4a;
-    transition:
-      box-shadow 0.4s,
-      scale 0.2s;
-  }
-  .dragging .plate {
-    scale: 1.06;
-  }
-  .module:focus-visible .plate {
-    outline: 2px solid #fff;
-    outline-offset: 4px;
-  }
-  .top {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    height: 18px;
-    font: 600 11px var(--mono);
-    color: #8fa2b7;
-  }
-  .top button {
-    padding: 2px 5px;
-    border: 1px solid #3a4857;
-    border-radius: 4px;
-    font: 600 11px var(--mono);
-    color: #b6c6d8;
-  }
-  .top button:hover {
-    background: #fff;
-    color: #000;
-  }
-  .icon {
-    width: 32px;
-    height: 32px;
-    margin: 0 auto;
-    color: #9fb3c8;
-    transition: color 0.3s;
-  }
-  .name {
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    height: 33px;
-    line-height: 1.15;
-  }
-  .name b {
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
-    overflow: hidden;
-    font-size: 13px;
-    font-weight: 600;
-    letter-spacing: -0.01em;
-  }
-  .name small {
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-    font-size: 11.5px;
-    font-weight: 500;
-    color: #8fa2b7;
-  }
-  .note {
-    margin-top: 2px;
-    white-space: nowrap;
-    font-size: 11.5px;
-    font-weight: 600;
-    color: #8fa2b7;
-  }
-
-  .live .plate {
-    box-shadow:
-      0 0 0 1.5px var(--c),
-      0 2px 26px -2px var(--c),
-      inset 0 0 24px -12px var(--c);
-  }
-  .live .icon {
-    color: #fff;
-    filter: drop-shadow(0 1px 6px var(--c));
-  }
-  .live .note {
-    color: var(--c);
-    text-transform: uppercase;
-  }
-  .next .plate {
-    box-shadow:
-      0 0 0 1px var(--c),
-      0 10px 16px #0009;
-  }
-  .next .note {
-    color: var(--c);
-  }
-  .gone .plate,
-  .away .plate {
-    background: #0d1117;
-    box-shadow: 0 0 0 1px #27313d;
-  }
-  .gone .icon,
-  .away .icon {
-    opacity: 0.45;
-  }
-  .gone .name,
-  .away .name {
-    color: #93a3b5;
-  }
-  .gone .icon,
-  .away .icon {
-    /* No line of text below, so the rest sits in the middle. */
-    margin-top: 7px;
-  }
-  .gone .top,
-  .away .top {
-    opacity: 0.7;
-  }
-  .gone:hover .top,
-  .gone:focus-within .top,
-  .away:hover .top,
-  .away:focus-within .top {
-    opacity: 1;
-  }
-
-  /* A light that circles the module in use. */
-  .beam {
-    position: absolute;
-    inset: -1px;
-    padding: 2px;
-    border-radius: 11px;
-    pointer-events: none;
-    mask:
-      linear-gradient(#000 0 0) content-box exclude,
-      linear-gradient(#000 0 0);
-  }
-  .beam i {
-    position: absolute;
-    left: 0;
-    top: 0;
-    width: 70px;
-    height: 26px;
-    background: linear-gradient(90deg, transparent, var(--c) 45%, #fff);
-    offset-path: rect(0 100% 100% 0 round 10px);
-    offset-anchor: 100% 50%;
-    will-change: transform;
-    animation: circle 2.6s steps(78) infinite;
-  }
-  :global(body.idle) .beam i {
-    animation-play-state: paused;
-  }
-  @keyframes circle {
-    to {
-      offset-distance: 100%;
-    }
-  }
-
-  .out {
-    position: absolute;
-    left: 824px;
-    top: 67px;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    align-items: center;
-    width: 112px;
-    height: 76px;
-    padding: 6px;
-    border: 1px solid var(--c);
-    border-radius: 10px;
-    text-align: center;
-    background: #05080c;
-    box-shadow:
-      0 2px 20px -4px var(--c),
-      inset 0 0 20px -10px var(--c);
-  }
-  .out.dark {
-    border-color: #3a4654;
-    box-shadow: none;
-  }
-  .out small {
-    font: 600 11px var(--mono);
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--c);
-  }
-  .out b {
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
-    overflow: hidden;
-    margin-top: 5px;
-    font-size: 13px;
-    line-height: 1.15;
-  }
-  .empty {
-    position: absolute;
-    left: 80px;
-    top: 68px;
-    font-size: 14px;
-    color: #9fb1c4;
   }
 </style>

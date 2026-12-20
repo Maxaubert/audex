@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/sve
 import { vi } from 'vitest';
 import App from './App.svelte';
 import { example, makeDemo } from './lib/demo';
+import { THEMES } from './lib/tray';
 import { HALF, OVER, PITCH, VIEW, move, nearest, slot, width, wires } from './lib/wires';
 
 vi.stubGlobal('matchMedia', () => ({ matches: true }));
@@ -65,8 +66,13 @@ describe('the window', () => {
     const tv = 'LG (NVIDIA High Definition Audio)';
     await fireEvent.click(within(within(sound).getByTitle(tv)).getByText('ignore'));
     await waitFor(() => expect(names(sound)).not.toContain(tv));
+    const drawer = screen.getByRole('button', { name: 'Ignored devices' });
+    await fireEvent.click(drawer);
+    expect(drawer.getAttribute('aria-expanded')).toBe('true');
     await fireEvent.click(await screen.findByLabelText(`Put back ${tv}`));
     await waitFor(() => expect(names(sound)).toContain(tv));
+    await fireEvent.keyDown(window, { key: 'Escape' });
+    expect(drawer.getAttribute('aria-expanded')).toBe('false');
   });
 
   it('offers forget only for devices that are not connected', async () => {
@@ -96,6 +102,36 @@ describe('the window', () => {
     await fireEvent.click(toggle);
     expect(send).toHaveBeenLastCalledWith({ do: 'autostart', on: false });
     await waitFor(() => expect(toggle.getAttribute('aria-checked')).toBe('false'));
+  });
+
+  it('opens in the saved theme and changes it', async () => {
+    const { send } = await open('theme=light');
+    const main = document.querySelector('main')!;
+    await waitFor(() => expect(main.dataset.theme).toBe('light'));
+    await fireEvent.click(screen.getByRole('button', { name: 'Theme' }));
+    const names = screen.getAllByRole('radio').map((r) => (r as HTMLInputElement).value);
+    expect(names).toEqual([...THEMES]);
+    for (const theme of THEMES) {
+      await fireEvent.click(screen.getAllByRole('radio')[names.indexOf(theme)]!);
+      await waitFor(() => expect(main.dataset.theme).toBe(theme));
+      expect(send).toHaveBeenLastCalledWith({ do: 'theme', theme });
+    }
+  });
+
+  it('is dark without a saved theme', async () => {
+    await open('stopped');
+    expect(document.querySelector('main')!.dataset.theme).toBe('dark');
+  });
+
+  it('opens one drawer at a time', async () => {
+    await open();
+    const [themes, ignored] = ['Theme', 'Ignored devices'].map((name) =>
+      screen.getByRole('button', { name }),
+    );
+    await fireEvent.click(themes!);
+    await fireEvent.click(ignored!);
+    expect(themes!.getAttribute('aria-expanded')).toBe('false');
+    expect(ignored!.getAttribute('aria-expanded')).toBe('true');
   });
 
   it('says so when a change fails, and shows the old order again', async () => {

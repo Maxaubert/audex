@@ -12,29 +12,36 @@
 </script>
 
 {#each { length: count }, i}
-  <i style:offset-path="path('{path}')" style:--from="{i * GAP}px" style:--to="{(i + 1) * GAP}px"></i>
+  <i
+    class="pulse"
+    style:offset-path="path('{path}')"
+    style:--from="{i * GAP}px"
+    style:--to="{(i + 1) * GAP}px"
+  ></i>
 {/each}
 
 <style>
-  i {
-    position: absolute;
-    left: 0;
-    top: 0;
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    background: radial-gradient(circle, #fff 2.6px, transparent 3.4px);
-    offset-distance: var(--from);
-    pointer-events: none;
-    will-change: transform;
-    /* Steps: 30 pictures per second look the same here and cost far less. */
-    animation:
-      run 0.4s steps(12) infinite,
-      show 1.1s;
-  }
-  /* Not in front: the endless part stops. The short one must still end, or it stays hidden. */
-  :global(body.idle) i {
-    animation-play-state: paused, running;
+  @layer parts {
+    i {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: radial-gradient(circle, #fff 2.4px, transparent 3.1px);
+      offset-distance: var(--from);
+      pointer-events: none;
+      will-change: transform;
+      /* Steps: 30 pictures per second look the same here and cost far less. */
+      animation:
+        run 0.4s steps(12) infinite,
+        show 1.1s;
+    }
+    /* Not in front: the endless part stops. The short one must still end, or it stays hidden. */
+    :global(body.idle) i {
+      animation-play-state: paused, running;
+    }
   }
   @keyframes run {
     from {

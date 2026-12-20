@@ -6,17 +6,23 @@ and uses as little of the PC as it can.
 - The top device in your list that is available is always the default.
 - An Astro A50 counts as gone when it is on its base or switched off.
 - A headset with Game and Voice outputs is one device: Game plays sound, Voice takes calls.
+- Five themes: Dark, Light, Cut out, Hologram foil and Storybook.
 - The settings window and the tray menu use memory only while they are open.
 
 ![The settings window](docs/images/window.png)
 
 <img src="docs/images/menu.png" alt="The tray menu" width="360">
 
+The other four themes:
+
+![Light, Cut out, Hologram foil and Storybook](docs/images/themes.webp)
+
 ## Use
 
 1. Download `audex.exe` from the releases page and run it. It copies itself to
    `%LOCALAPPDATA%\audex`, turns on start with Windows and shows a tray icon.
 2. Click the icon to open the settings window. Drag devices into the order you want, or ignore one.
+   The two icons at the top right are the themes and the devices you ignore.
 3. Right click the icon to see what is in use and what comes next, or to quit.
 
 The window needs the WebView2 runtime, which Windows 11 includes.
@@ -33,5 +39,4 @@ Specs: [the tray](docs/spec-and-plan.md), [the window and the menu](docs/setting
 
 The Astro A50 message layout was checked against [HeadsetControl](https://github.com/Sapd/HeadsetControl).
 
-MIT licensed. The fonts, Chakra Petch and JetBrains Mono, are under the SIL Open Font
-License, see [FONT-LICENSES.txt](FONT-LICENSES.txt).
+MIT licensed. The fonts are under the SIL Open Font License, see [FONT-LICENSES.txt](FONT-LICENSES.txt).

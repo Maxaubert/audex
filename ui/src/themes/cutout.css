@@ -1,0 +1,174 @@
+/* Black paper: cards and cables are holes in it, with bright paper underneath. */
+main[data-theme='cutout'] {
+  --font: 'Bricolage Grotesque', sans-serif;
+  --label: var(--font);
+  --ink: #f4f1f8;
+  --soft: #9d98ad;
+  --sound: #ff4fd8;
+  --mic: #2fd9f5;
+  --r: 12px;
+  color-scheme: dark;
+  background: linear-gradient(#08080d, #0d0c15);
+
+  h1 {
+    font-size: 22px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+  }
+  h2 {
+    font-size: 17px;
+    font-weight: 800;
+    letter-spacing: 0.01em;
+  }
+  h2::before {
+    border-radius: 3px;
+    box-shadow: inset 0 3px 3px #000a;
+  }
+
+  .plate {
+    background: #06060a;
+    box-shadow:
+      inset 0 7px 12px #000,
+      inset 0 2px 0 #000,
+      0 1px 0 #ffffff2e;
+  }
+  .next .plate {
+    --soft: #d5cfe0;
+    background: linear-gradient(
+      color-mix(in srgb, var(--c) 42%, #07060c),
+      color-mix(in srgb, var(--c) 24%, #07060c)
+    );
+  }
+  .live .plate,
+  .out {
+    --ink: #12060f;
+    --soft: #2c0c27;
+    background: linear-gradient(color-mix(in srgb, var(--c) 78%, #000), var(--c) 45%);
+    box-shadow:
+      inset 0 9px 12px #0009,
+      inset 0 2px 0 #0009,
+      inset 5px 0 8px #0004,
+      0 1px 0 #ffffff40;
+  }
+  .mic .live .plate {
+    --soft: #05313a;
+  }
+  .plate b {
+    font-size: 14px;
+    font-weight: 700;
+  }
+  .plate .icon svg {
+    stroke-width: 3;
+  }
+  .plate .top button {
+    padding: 1px 6px 2px;
+    border-radius: 5px;
+    background: #0000004d;
+    color: #fff;
+    box-shadow:
+      inset 0 2px 2px #0007,
+      0 1px 0 #ffffff26;
+  }
+  .plate .top button:hover {
+    background: #f4f1f8;
+    color: #12060f;
+  }
+  .note {
+    font-weight: 800;
+  }
+  .out b {
+    font-size: 15px;
+    font-weight: 800;
+  }
+  .out small {
+    font-weight: 700;
+    color: inherit;
+  }
+
+  .glow {
+    stroke: #000;
+    stroke-width: 13;
+  }
+  .core {
+    stroke-width: 7;
+  }
+  .hot {
+    stroke: #000;
+    stroke-width: 2;
+    opacity: 0.28;
+    transform: translateY(-2.5px);
+  }
+  .rest {
+    stroke: #000;
+    stroke-width: 8;
+  }
+  .rest.under {
+    stroke: #ffffff24;
+    stroke-width: 10;
+  }
+  .pulse {
+    background: radial-gradient(circle, #0c0710 2.2px, #0000 2.8px);
+  }
+  .ring {
+    fill: var(--c);
+    stroke: #000;
+    stroke-width: 5;
+  }
+  .dot {
+    fill: #000;
+  }
+  .else {
+    padding: 0 6px 1px;
+    border-radius: 5px;
+    background: #1c1a26;
+    font-weight: 700;
+    box-shadow:
+      0 3px 5px #000a,
+      inset 0 1px 0 #ffffff26;
+  }
+
+  .switch {
+    font-weight: 700;
+  }
+  .switch i {
+    border-radius: 7px;
+    background: #06060a;
+    box-shadow:
+      inset 0 4px 5px #000,
+      0 1px 0 #ffffff2e;
+  }
+  .switch i::after {
+    width: 19px;
+    border-radius: 4px;
+    background: #3c394b;
+    box-shadow: 0 2px 3px #000;
+  }
+  .switch[aria-checked='true'] i {
+    background: var(--sound);
+    box-shadow:
+      inset 0 4px 5px #0009,
+      0 1px 0 #ffffff2e;
+  }
+  .switch[aria-checked='true'] i::after {
+    left: 24px;
+    background: #16141f;
+  }
+
+  .back {
+    border-radius: 5px;
+    background: none;
+    box-shadow: inset 0 0 0 1.5px currentColor;
+  }
+  .back:hover {
+    background: var(--ink);
+    color: #12101c;
+  }
+
+  aside {
+    background: #0a0910;
+    box-shadow: inset 10px 10px 16px #000;
+  }
+  .tip-text {
+    background: #1c1a26;
+  }
+}
