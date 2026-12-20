@@ -23,8 +23,11 @@ export const slot = (index: number): Point => ({
   y: SOURCE.y + (index % 2 ? 24 : 0),
 });
 
-export const width = (count: number): number =>
-  Math.max(VIEW, slot(Math.max(0, count - 1)).x + HALF + 6);
+export function width(count: number): number {
+  const end = slot(Math.max(0, count - 1)).x + HALF + 6;
+  // Room for the last module to scroll clear of the fade at the edge.
+  return end > VIEW ? end + 46 : VIEW;
+}
 
 /** The position nearest to a module that is being dragged. */
 export const nearest = (x: number, count: number): number =>
@@ -72,4 +75,4 @@ export function wires(at: readonly Point[], live: number, end: number): Wires {
 }
 
 /** The last bit, outside the scrolling part, up into the "Playing on" box. */
-export const OUTLET = `M${-OVER} ${BUS}H0C32 ${BUS} 6 ${SOURCE.y + 1} 36 ${SOURCE.y + 1}`;
+export const OUTLET = `M${-OVER} ${BUS}H8C36 ${BUS} 6 ${SOURCE.y + 1} 36 ${SOURCE.y + 1}`;

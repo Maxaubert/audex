@@ -48,6 +48,18 @@ describe('the window', () => {
     await waitFor(() => expect(names(mic)[0]).toBe('Microphone (DJI MIC MINI)'));
   });
 
+  it('keeps the focus on a device moved with the keys', async () => {
+    await open();
+    const mic = await lane('Mic');
+    const first = within(mic).getByTitle('Headset Microphone (2- A50 Mic)');
+    first.focus();
+    for (const place of [1, 2]) {
+      await fireEvent.keyDown(document.activeElement!, { key: 'ArrowRight', altKey: true });
+      await waitFor(() => expect(names(mic)[place]).toBe(first.title));
+      await waitFor(() => expect(document.activeElement).toBe(first));
+    }
+  });
+
   it('ignores a connected device and puts it back', async () => {
     await open();
     const sound = await lane('Sound');
@@ -112,9 +124,24 @@ describe('the window', () => {
     await fireEvent.pointerMove(first, { clientX: 162 + PITCH });
     await waitFor(() => expect(names(mic)[1]).toBe(first.title));
     expect(send).toHaveBeenCalledTimes(1);
-    await fireEvent.pointerUp(first);
+    // The module itself was moved in the page, so the row is what hears the release.
+    await fireEvent.pointerUp(mic.querySelector('.scroll')!);
     expect(send).toHaveBeenCalledTimes(2);
     expect(send.mock.lastCall![0]).toMatchObject({ do: 'order', flow: 'Mic' });
+  });
+});
+
+describe('a press without a move', () => {
+  it('changes nothing, also next to the edge', async () => {
+    const { send } = await open();
+    const mic = await lane('Mic');
+    Element.prototype.setPointerCapture = () => {};
+    const before = names(mic);
+    await fireEvent.pointerDown(within(mic).getByTitle(before[0]!), { clientX: 10, button: 0 });
+    await new Promise((r) => setTimeout(r, 300));
+    await fireEvent.pointerUp(mic.querySelector('.scroll')!);
+    expect(names(mic)).toEqual(before);
+    expect(send).toHaveBeenCalledTimes(1);
   });
 });
 

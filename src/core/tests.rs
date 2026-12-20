@@ -253,3 +253,18 @@ fn lifting_off_clears_a_missed_off_message() {
     h.apply(&frame(&[0x02, 0x0c, 0x06, 0, 0x06, 0, 0x5c, 0x5f, 0x00]));
     assert!(!h.away());
 }
+
+#[test]
+fn only_a_switched_off_headset_is_remembered_when_the_base_stops_answering() {
+    let headset = |docked, state| Headset { docked, state };
+    let off = headset(Some(false), Some(5));
+    assert!(off.after_outage().away());
+    assert_eq!(off.after_outage().after_outage(), off.after_outage());
+    for other in [
+        headset(Some(true), Some(5)),
+        headset(Some(false), Some(0)),
+        headset(Some(false), None),
+    ] {
+        assert_eq!(other.after_outage(), Headset::default());
+    }
+}

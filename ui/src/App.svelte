@@ -27,6 +27,7 @@
   }
 
   onMount(() => {
+    document.body.classList.toggle('idle', !document.hasFocus());
     let stop = () => {};
     void (async () => {
       stop = await link.watch((next) => {
@@ -67,7 +68,7 @@
     'in use': ['Headset lifted', 'A50 dock'],
     docked: ['Headset on the dock', 'A50 dock'],
     off: ['Headset switched off', 'A50 dock'],
-    none: ['No dock found', 'Only the Astro A50 has one'],
+    none: ['No dock found', 'No answer from an A50'],
   };
 </script>
 
@@ -336,6 +337,7 @@
   .dock.docked circle {
     fill: #ffb454;
   }
+  .dock.off circle,
   .dock.none circle {
     fill: #6a7788;
   }

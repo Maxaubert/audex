@@ -12,6 +12,9 @@ use windows::core::{PCWSTR, w};
 const NAME: &str = "audiodeck-mini";
 const RUN_KEY: PCWSTR = w!("Software\\Microsoft\\Windows\\CurrentVersion\\Run");
 const RUN_VALUE: PCWSTR = w!("audiodeck-mini");
+/// Where Task Manager and Windows Settings keep "off" for a program; the Run value stays.
+const BLOCK_KEY: PCWSTR =
+    w!("Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\Run");
 const LOG_LIMIT: u64 = 64 * 1024;
 
 fn folder(variable: &str, name: &str) -> PathBuf {
@@ -89,17 +92,22 @@ pub fn load() -> Config {
     }
 }
 
-/// Write beside the file, then swap, so nobody ever reads half a file.
-pub fn write_json(path: PathBuf, value: &impl Serialize) {
+/// Write beside the file, then swap, so nobody ever reads half a file. False if it failed.
+pub fn write_json(path: PathBuf, value: &impl Serialize) -> bool {
     let result = (|| -> std::io::Result<()> {
         std::fs::create_dir_all(path.parent().unwrap_or(&path))?;
         let temp = path.with_extension("tmp");
-        std::fs::write(&temp, serde_json::to_vec_pretty(value)?)?;
+        let mut file = std::fs::File::create(&temp)?;
+        file.write_all(&serde_json::to_vec_pretty(value)?)?;
+        // Without this a power cut can keep the swap and lose the contents.
+        file.sync_all()?;
+        drop(file);
         std::fs::rename(temp, &path)
     })();
-    if let Err(e) = result {
+    if let Err(e) = &result {
         log(&format!("{} not saved: {e}", path.display()));
     }
+    result.is_ok()
 }
 
 pub fn save(config: &Config) {
@@ -135,18 +143,32 @@ pub fn installed_exe() -> PathBuf {
 }
 
 pub fn autostart() -> bool {
-    // SAFETY: a size-only query of our own value.
+    let mut block = [0u8; 64];
+    let mut size = block.len() as u32;
+    // SAFETY: a size-only query of our own value, and a read into a buffer of `size` bytes.
     unsafe {
-        RegGetValueW(
+        let blocked = RegGetValueW(
             HKEY_CURRENT_USER,
-            RUN_KEY,
+            BLOCK_KEY,
             RUN_VALUE,
-            RRF_RT_REG_SZ,
+            RRF_RT_REG_BINARY,
             None,
-            None,
-            None,
+            Some(block.as_mut_ptr().cast()),
+            Some(&mut size),
         )
         .is_ok()
+            && block[0] % 2 == 1;
+        !blocked
+            && RegGetValueW(
+                HKEY_CURRENT_USER,
+                RUN_KEY,
+                RUN_VALUE,
+                RRF_RT_REG_SZ,
+                None,
+                None,
+                None,
+            )
+            .is_ok()
     }
 }
 
@@ -156,6 +178,8 @@ pub fn set_autostart(on: bool) {
         if on {
             let command = format!("\"{}\"", installed_exe().display());
             let wide: Vec<u16> = command.encode_utf16().chain([0]).collect();
+            // Not being there is the normal case.
+            _ = RegDeleteKeyValueW(HKEY_CURRENT_USER, BLOCK_KEY, RUN_VALUE);
             RegSetKeyValueW(
                 HKEY_CURRENT_USER,
                 RUN_KEY,

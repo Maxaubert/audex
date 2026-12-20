@@ -34,6 +34,8 @@ const RETRY_TIMER: usize = 2;
 /// How long to wait for the headset base to say where the headset is.
 const GRACE_TIMER: usize = 3;
 const GRACE_MS: u64 = 8_000;
+/// Try again to add the tray icon.
+const TRAY_TIMER: usize = 4;
 /// The dock state can follow the power state by a moment; the reason is corrected until then.
 const REASON_MS: u64 = 3_000;
 
@@ -130,7 +132,8 @@ impl App {
             let (main, calls) = self.audio.defaults(flow);
             let id = &row.device.id;
             let voice = row.voice.as_ref().unwrap_or(id);
-            if &main == id && &calls == voice {
+            let media = self.audio.default(flow, eMultimedia);
+            if &main == id && &media == id && &calls == voice {
                 continue;
             }
             if !self.guards[index].allow(id, now) {
@@ -151,10 +154,10 @@ impl App {
                 continue;
             }
             let mut result = Ok(());
-            if &main != id {
+            if &main != id || &media != id {
                 files::log(&format!("{flow:?} -> {}", row.device.name));
                 result = self.audio.set_default(id, &[eConsole, eMultimedia]);
-                if result.is_ok() {
+                if result.is_ok() && &main != id {
                     self.last_switch = Some(Switch {
                         tick: now,
                         clock: files::clock(),
@@ -194,8 +197,7 @@ impl App {
             last_switch: last.map(|s| format!("{}, {}", s.clock, s.reason)),
         };
         if self.told.as_ref() != Some(&status) {
-            files::write_json(files::status_path(), &status);
-            self.told = Some(status);
+            self.told = files::write_json(files::status_path(), &status).then_some(status);
         }
     }
 
@@ -315,7 +317,16 @@ fn make_icon() -> Result<HICON> {
     unsafe { CreateIcon(None, side, side, 1, 32, mask.as_ptr(), colour.as_ptr()) }
 }
 
-fn tray(window: HWND, action: NOTIFY_ICON_MESSAGE) {
+/// Add the icon. Explorer can be too busy to answer at sign-in, so keep trying.
+fn add_icon(window: HWND) {
+    // A call that timed out may have worked, and then adding fails but changing does not.
+    if !tray(window, NIM_MODIFY) && !tray(window, NIM_ADD) {
+        // SAFETY: timer on our own window.
+        unsafe { SetTimer(Some(window), TRAY_TIMER, 2000, None) };
+    }
+}
+
+fn tray(window: HWND, action: NOTIFY_ICON_MESSAGE) -> bool {
     let mut data = NOTIFYICONDATAW {
         cbSize: size_of::<NOTIFYICONDATAW>() as u32,
         hWnd: window,
@@ -330,8 +341,9 @@ fn tray(window: HWND, action: NOTIFY_ICON_MESSAGE) {
     }
     // SAFETY: `data` is fully initialised; the shell copies the icon.
     unsafe {
-        _ = Shell_NotifyIconW(action, &data);
+        let done = Shell_NotifyIconW(action, &data).as_bool();
         _ = DestroyIcon(data.hIcon);
+        done
     }
 }
 
@@ -385,11 +397,14 @@ unsafe extern "system" fn window_proc(
             WM_DEVICES => {
                 SetTimer(Some(window), SETTLE_TIMER, SETTLE_MS, None);
             }
-            WM_HEADSET => evaluate(window, "headset"),
+            WM_HEADSET => evaluate(window, "headset found"),
             WM_COPYDATA => return LRESULT(receive(window, lparam) as isize),
             WM_TIMER => {
                 _ = KillTimer(Some(window), wparam.0);
-                evaluate(window, "devices changed");
+                match wparam.0 {
+                    TRAY_TIMER => add_icon(window),
+                    _ => evaluate(window, "devices changed"),
+                }
             }
             WM_TRAY if lparam.0 as u32 == WM_LBUTTONUP => open_settings(),
             WM_TRAY if lparam.0 as u32 == WM_RBUTTONUP => open_menu(window),
@@ -419,7 +434,7 @@ unsafe extern "system" fn window_proc(
                         .is_ok_and(|a| a.as_ref().is_some_and(|a| a.taskbar_created == other))
                 });
                 if restarted {
-                    tray(window, NIM_ADD);
+                    add_icon(window);
                 }
                 return DefWindowProcW(window, message, wparam, lparam);
             }
@@ -474,7 +489,7 @@ pub fn run() -> Result<()> {
             menu_closed: 0,
         };
         APP.set(Some(app));
-        tray(window, NIM_ADD);
+        add_icon(window);
         files::log("started");
         // Give the headset base a moment to answer before the first switch.
         SetTimer(Some(window), SETTLE_TIMER, 1000, None);

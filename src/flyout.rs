@@ -103,10 +103,21 @@ impl Menu {
         }
     }
 
-    fn button_at(&self, lparam: LPARAM) -> Option<Button> {
+    fn point(&self, lparam: LPARAM) -> (f32, f32) {
         let x = (lparam.0 & 0xffff) as i16 as f32 / self.scale - MARGIN;
         let y = ((lparam.0 >> 16) & 0xffff) as i16 as f32 / self.scale - MARGIN;
+        (x, y)
+    }
+
+    fn button_at(&self, lparam: LPARAM) -> Option<Button> {
+        let (x, y) = self.point(lparam);
         Button::ALL.into_iter().find(|b| b.holds(x, y))
+    }
+
+    /// The shadow is part of the window, but a click there is meant for what is under it.
+    fn on_shadow(&self, lparam: LPARAM) -> bool {
+        let (x, y) = self.point(lparam);
+        !(0.0..WIDTH).contains(&x) || !(0.0..HEIGHT).contains(&y)
     }
 }
 
@@ -126,6 +137,18 @@ fn close(window: HWND) {
     with(|m| m.leaving = true);
     // SAFETY: our own window.
     unsafe { _ = DestroyWindow(window) };
+}
+
+/// Something else was clicked. The tray hears about it, because that click may be on its
+/// icon, and then must not open the menu again.
+fn click_away(window: HWND) {
+    // SAFETY: posts to the tray's window.
+    unsafe {
+        if let Ok(tray) = FindWindowW(TRAY_CLASS, PCWSTR::null()) {
+            _ = PostMessageW(Some(tray), WM_MENU_CLOSED, WPARAM(0), LPARAM(0));
+        }
+    }
+    close(window);
 }
 
 fn press(window: HWND, button: Button) {
@@ -161,7 +184,7 @@ fn tick(window: HWND) {
             && WindowFromPoint(at) != window
     });
     if outside {
-        close(window);
+        click_away(window);
     } else {
         paint(window);
     }
@@ -220,6 +243,9 @@ unsafe extern "system" fn window_proc(
                 with(|m| m.view.hover = None);
                 paint(window);
             }
+            WM_LBUTTONDOWN | WM_RBUTTONDOWN if with(|m| m.on_shadow(lparam)) == Some(true) => {
+                click_away(window)
+            }
             WM_LBUTTONUP => {
                 if let Some(button) = with(|m| m.button_at(lparam)).flatten() {
                     press(window, button);
@@ -228,11 +254,7 @@ unsafe extern "system" fn window_proc(
             WM_KEYDOWN => key(window, VIRTUAL_KEY(wparam.0 as u16)),
             WM_ACTIVATE if wparam.0 as u32 & 0xffff == WA_INACTIVE => {
                 if with(|m| !m.leaving) == Some(true) {
-                    // Tells the tray that the click on its icon was the one that closed this.
-                    if let Ok(tray) = FindWindowW(TRAY_CLASS, PCWSTR::null()) {
-                        _ = PostMessageW(Some(tray), WM_MENU_CLOSED, WPARAM(0), LPARAM(0));
-                    }
-                    close(window);
+                    click_away(window);
                 }
             }
             WM_DESTROY => PostQuitMessage(0),

@@ -250,6 +250,16 @@ pub struct Headset {
 }
 
 impl Headset {
+    /// What is still known when the base stops answering (unplugged or asleep). It cannot
+    /// be asked later whether the headset is switched off, so that is kept.
+    pub fn after_outage(&self) -> Self {
+        let off = self.docked != Some(true) && self.away();
+        Self {
+            docked: None,
+            state: if off { self.state } else { None },
+        }
+    }
+
     /// Unknown counts as present, so a silent base never takes the headset away.
     pub fn away(&self) -> bool {
         self.docked == Some(true) || self.state == Some(POWER_OFF)

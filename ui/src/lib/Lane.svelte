@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onDestroy } from 'svelte';
+  import { onDestroy, tick, untrack } from 'svelte';
   import Glyph from './Glyph.svelte';
   import { note } from './note';
   import Pulses from './Pulses.svelte';
@@ -36,7 +36,15 @@
   /** The order while a module is dragged. The tray hears about it on release, so the
       real device never changes in the middle of a drag. */
   let held = $state<string[] | null>(null);
-  let drag: { key: string; grab: number; pointer: number } | null = $state(null);
+  interface Drag {
+    key: string;
+    grab: number;
+    /** Where the pointer went down, where it is now, and whether that is a real move. */
+    from: number;
+    pointer: number;
+    moved: boolean;
+  }
+  let drag: Drag | null = $state(null);
   let scroller: HTMLElement;
 
   const ranked = $derived(lane.items.filter((i) => !i.ignored));
@@ -110,6 +118,8 @@
   }
 
   function follow() {
+    // A click near the edge must not scroll the row and move the device.
+    if (!drag!.moved) return;
     const box = scroller.getBoundingClientRect();
     const x = drag!.pointer - box.left;
     if (x < 50) scroller.scrollLeft -= 9;
@@ -130,10 +140,18 @@
     const body = bodies[item.key];
     if (!body) return;
     const x = event.clientX - scroller.getBoundingClientRect().left + scroller.scrollLeft;
-    (event.currentTarget as Element).setPointerCapture(event.pointerId);
+    // Not on the module: it loses the pointer when the new order moves it in the page.
+    scroller.setPointerCapture(event.pointerId);
     held = items.map((i) => i.key);
-    drag = { key: item.key, grab: x - body.x, pointer: event.clientX };
+    const from = event.clientX;
+    drag = { key: item.key, grab: x - body.x, from, pointer: from, moved: false };
     start();
+  }
+
+  function point(event: PointerEvent) {
+    if (!drag) return;
+    drag.pointer = event.clientX;
+    drag.moved ||= Math.abs(drag.pointer - drag.from) > 5;
   }
 
   function release(commit: boolean) {
@@ -151,7 +169,9 @@
   // The tray has answered with the new order (or another one), so show that.
   $effect(() => {
     void lane;
-    if (!drag) held = null;
+    untrack(() => {
+      if (!drag) held = null;
+    });
   });
 
   function arrows(event: KeyboardEvent, index: number) {
@@ -160,14 +180,18 @@
     if (!by || !event.altKey || !items[to]) return;
     event.preventDefault();
     const keys = move(items, index, to).map((i) => i.key);
+    const module = event.currentTarget as HTMLElement;
     held = keys;
     order(keys);
+    // Moving it in the page takes the focus away.
+    void tick().then(() => module.focus({ preventScroll: true }));
   }
 
-  // Keep the device in use in sight.
+  // Show the device in use when it changes.
   $effect(() => {
-    if (!liveKey || drag) return;
-    const index = items.findIndex((i) => i.key === liveKey);
+    if (!liveKey) return;
+    const index = untrack(() => (drag ? -1 : live));
+    if (index < 0) return;
     scroller.scrollTo?.({
       left: slot(index).x - VIEW / 2,
       behavior: still ? 'instant' : 'smooth',
@@ -178,7 +202,16 @@
 <section class={{ mic }} aria-label={title}>
   <h2>{title} <span>the first one available is used</span></h2>
 
-  <div class={['scroll', { more: end > VIEW }]} bind:this={scroller} {@attach wheel}>
+  <!-- svelte-ignore a11y_no_static_element_interactions -->
+  <div
+    class={['scroll', { more: end > VIEW, grabbing: drag }]}
+    bind:this={scroller}
+    {@attach wheel}
+    onpointermove={point}
+    onpointerup={() => release(true)}
+    onpointercancel={() => release(false)}
+    onlostpointercapture={() => release(false)}
+  >
     <div class="board" style:width="{end}px" style:height="{HEIGHT}px">
       <svg class="wires" width={end} height={HEIGHT} aria-hidden="true">
         <path class="rest under" d={cable.rest} />
@@ -215,9 +248,6 @@
           title={item.name}
           aria-label="{i + 1}. {item.name}. {note}. Alt and arrow keys move it."
           onpointerdown={(e) => grab(e, item)}
-          onpointermove={(e) => drag && (drag.pointer = e.clientX)}
-          onpointerup={() => release(true)}
-          onpointercancel={() => release(false)}
           onkeydown={(e) => arrows(e, i)}
         >
           <div class="plate">
@@ -237,7 +267,7 @@
               {#if item.detail && item.title.length < 16}<small>{item.detail}</small>{/if}
             </div>
             <div class="note">{note}</div>
-            {#if item.state === 'live'}<div class="beam"><i></i></div>{/if}
+            {#if item.state === 'live' && !still}<div class="beam"><i></i></div>{/if}
           </div>
         </div>
       {/each}
@@ -254,7 +284,7 @@
     </svg>
     <div class="tip"><Pulses path={OUTLET} /></div>
   {/if}
-  <div class={['out', { dark: live < 0 }]}>
+  <div class={['out', { dark: !lane.now }]}>
     <small>{outlet}</small>
     <b>{lane.now?.title ?? 'Nothing'}</b>
   </div>
@@ -298,17 +328,21 @@
   .scroll {
     position: absolute;
     left: 0;
-    top: 26px;
+    /* Taller than the lane on both sides, so no glow is cut off. */
+    top: 10px;
+    padding-top: 16px;
     width: 792px;
-    /* Taller than the lane, so the glow under the cable is not cut off. */
-    height: 206px;
+    height: 222px;
     overflow: auto hidden;
     scrollbar-width: none;
+  }
+  .scroll.grabbing {
+    cursor: grabbing;
   }
   .scroll.more {
     /* Modules fade out at the edge, so it shows that there are more. */
     mask:
-      linear-gradient(90deg, #000 742px, #0003 792px) 0 0/100% 168px no-repeat,
+      linear-gradient(90deg, #000 742px, #0003 792px) 0 0/100% 184px no-repeat,
       linear-gradient(#000 0 0) 0 100%/100% 38px no-repeat;
   }
   .board {
@@ -404,7 +438,6 @@
   }
   .module.dragging {
     z-index: 2;
-    cursor: grabbing;
   }
   .plate {
     position: absolute;
@@ -552,6 +585,9 @@
     offset-anchor: 100% 50%;
     will-change: transform;
     animation: circle 2.6s steps(78) infinite;
+  }
+  :global(body.idle) .beam i {
+    animation-play-state: paused;
   }
   @keyframes circle {
     to {

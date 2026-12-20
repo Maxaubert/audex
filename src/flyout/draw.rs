@@ -130,8 +130,7 @@ const MONO: Font = Font {
     spacing: 0.0,
 };
 const CAPS: Font = Font {
-    weight: DWRITE_FONT_WEIGHT_SEMI_BOLD,
-    size: 9.0,
+    size: 10.0,
     spacing: 1.0,
     ..MONO
 };
@@ -151,11 +150,10 @@ macro_rules! font_file {
 }
 
 /// The same files the settings window uses.
-const FONTS: [&[u8]; 4] = [
+const FONTS: [&[u8]; 3] = [
     font_file!("chakra-petch/files/chakra-petch-latin-600-normal.woff2"),
     font_file!("chakra-petch/files/chakra-petch-latin-700-normal.woff2"),
     font_file!("jetbrains-mono/files/jetbrains-mono-latin-400-normal.woff2"),
-    font_file!("jetbrains-mono/files/jetbrains-mono-latin-600-normal.woff2"),
 ];
 
 /// Windows can draw these fonts from memory once the web packing is taken off.

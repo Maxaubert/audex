@@ -124,8 +124,24 @@ pub fn lane(entries: &[Entry], rows: &[Row], flow: Flow, current: &str, headset:
         next.state = State::Next;
     }
     let now = rows.iter().find(|r| r.device.id == current);
+    let mut now = now.map(|r| (&r.device.name, face(&r.device.name, flow == Flow::Mic)));
+    // Two outputs of one sound chip have the same short title: show their full names.
+    let titles: Vec<String> = items.iter().map(|i| i.face.title.clone()).collect();
+    let shared = |title: &String| titles.iter().filter(|t| *t == title).count() > 1;
+    let whole = |face: &mut Face, name: &str| {
+        if shared(&face.title) {
+            face.title = name.into();
+            face.detail.clear();
+        }
+    };
+    for item in &mut items {
+        whole(&mut item.face, &item.name);
+    }
+    if let Some((name, face)) = &mut now {
+        whole(face, name);
+    }
     Lane {
-        now: now.map(|r| face(&r.device.name, flow == Flow::Mic)),
+        now: now.map(|(_, face)| face),
         items,
     }
 }

@@ -13,6 +13,10 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 use windows::core::{PCWSTR, w};
 
+/// The page in ui/ is drawn for exactly this size.
+const WIDTH: f64 = 960.0;
+const HEIGHT: f64 = 640.0;
+
 fn tray_window() -> Option<HWND> {
     // SAFETY: constant class name.
     unsafe { FindWindowW(TRAY_CLASS, PCWSTR::null()) }.ok()
@@ -66,16 +70,28 @@ pub fn run() {
     let result = tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![status, send])
         .setup(|app| {
-            WebviewWindowBuilder::new(app, "settings", WebviewUrl::default())
+            // On a small screen with large scaling the whole window is drawn smaller,
+            // or its title bar would be above the screen.
+            let fit = app.primary_monitor()?.map_or(1.0, |m| {
+                let (room, scale) = (m.work_area().size, m.scale_factor());
+                (f64::from(room.width) / scale / WIDTH)
+                    .min(f64::from(room.height) / scale / HEIGHT)
+                    .min(1.0)
+            });
+            let window = WebviewWindowBuilder::new(app, "settings", WebviewUrl::default())
                 .title(panel::TITLE)
-                .inner_size(960.0, 640.0)
+                .inner_size(WIDTH * fit, HEIGHT * fit)
                 .resizable(false)
                 .maximizable(false)
                 .decorations(false)
                 .center()
                 .background_color(tauri::window::Color(10, 13, 19, 255))
                 .data_directory(files::webview_dir())
-                .build()?;
+                .build()
+                .inspect_err(|e| files::log(&format!("settings window: {e}")))?;
+            if fit < 1.0 {
+                window.set_zoom(fit)?;
+            }
             let handle = app.handle().clone();
             // The file changes only when something happened, so this is a cheap look.
             std::thread::spawn(move || {

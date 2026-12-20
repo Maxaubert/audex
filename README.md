@@ -32,4 +32,5 @@ Specs: [the tray](docs/spec-and-plan.md), [the window and the menu](docs/setting
 
 The Astro A50 message layout was checked against [HeadsetControl](https://github.com/Sapd/HeadsetControl).
 
-MIT licensed. The fonts, Chakra Petch and JetBrains Mono, are under the SIL Open Font License.
+MIT licensed. The fonts, Chakra Petch and JetBrains Mono, are under the SIL Open Font
+License, see [FONT-LICENSES.txt](FONT-LICENSES.txt).

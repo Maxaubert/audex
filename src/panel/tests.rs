@@ -167,3 +167,20 @@ fn names_the_headset_change() {
     let words = [h(None, None), on, off, docked].map(|h| headset_word(&h));
     assert_eq!(words, ["none", "in use", "off", "docked"]);
 }
+
+#[test]
+fn devices_with_the_same_short_title_show_their_full_names() {
+    let name = |kind: &str| format!("{kind} (Realtek(R) Audio)");
+    let mut entries = vec![
+        entry(Flow::Output, "a", false),
+        entry(Flow::Output, "b", false),
+    ];
+    let mut rows = vec![row("a", ""), row("b", "")];
+    for (i, kind) in ["Speakers", "Headphones"].into_iter().enumerate() {
+        entries[i].names = vec![name(kind)];
+        rows[i].device.name = name(kind);
+    }
+    let l = lane(&entries, &rows, Flow::Output, "a", &Headset::default());
+    assert_eq!(l.now.unwrap().title, name("Speakers"));
+    assert_eq!(l.items[1].face.title, name("Headphones"));
+}
