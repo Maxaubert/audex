@@ -121,37 +121,6 @@ fn highest_ranked_usable_device_wins() {
 }
 
 #[test]
-fn shift_moves_within_the_same_flow_and_skips_ignored() {
-    let entry = |flow, name: &str, ignored| Entry {
-        flow,
-        names: vec![name.into()],
-        ids: vec![],
-        ignored,
-    };
-    let mut e = vec![
-        entry(Flow::Output, "a", false),
-        entry(Flow::Mic, "m", false),
-        entry(Flow::Output, "x", true),
-        entry(Flow::Output, "b", false),
-        entry(Flow::Output, "c", false),
-    ];
-    let order = |e: &[Entry]| {
-        e.iter()
-            .map(|x| x.names[0].clone())
-            .collect::<Vec<_>>()
-            .join("")
-    };
-    shift(&mut e, 3, Move::Up);
-    assert_eq!(order(&e), "bmxac");
-    shift(&mut e, 0, Move::Down);
-    assert_eq!(order(&e), "amxbc");
-    shift(&mut e, 4, Move::Top);
-    assert_eq!(order(&e), "camxb");
-    shift(&mut e, 0, Move::Up);
-    assert_eq!(order(&e), "camxb");
-}
-
-#[test]
 fn guard_stands_down_after_repeated_reverts() {
     let mut g = Guard::default();
     assert!(g.allow("a", 0));

@@ -30,6 +30,23 @@ pub struct Config {
     pub read_only: bool,
 }
 
+/// What the tray tells the settings window.
+pub fn status_path() -> PathBuf {
+    folder("APPDATA", NAME).join("status.json")
+}
+
+/// Where the settings window's web view keeps its own files.
+pub fn webview_dir() -> PathBuf {
+    folder("LOCALAPPDATA", NAME).join("webview")
+}
+
+/// The time now, like "23:31".
+pub fn clock() -> String {
+    // SAFETY: returns a plain struct.
+    let t = unsafe { GetLocalTime() };
+    format!("{:02}:{:02}", t.wHour, t.wMinute)
+}
+
 fn config_path() -> PathBuf {
     folder("APPDATA", NAME).join("config.json")
 }
@@ -72,20 +89,22 @@ pub fn load() -> Config {
     }
 }
 
-/// Write beside the file, then swap, so a crash never leaves half a config.
-pub fn save(config: &Config) {
-    if config.read_only {
-        return;
-    }
-    let path = config_path();
+/// Write beside the file, then swap, so nobody ever reads half a file.
+pub fn write_json(path: PathBuf, value: &impl Serialize) {
     let result = (|| -> std::io::Result<()> {
         std::fs::create_dir_all(path.parent().unwrap_or(&path))?;
         let temp = path.with_extension("tmp");
-        std::fs::write(&temp, serde_json::to_vec_pretty(config)?)?;
+        std::fs::write(&temp, serde_json::to_vec_pretty(value)?)?;
         std::fs::rename(temp, &path)
     })();
     if let Err(e) = result {
-        log(&format!("config not saved: {e}"));
+        log(&format!("{} not saved: {e}", path.display()));
+    }
+}
+
+pub fn save(config: &Config) {
+    if !config.read_only {
+        write_json(config_path(), config);
     }
 }
 

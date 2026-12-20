@@ -5,9 +5,9 @@ use serde_json::Value;
 
 pub const A50_USB: &str = "vid_046d&pid_0b1c";
 
-/// How long the loop guard stands down, and the window it counts reverts in.
 /// The message type 0x12 value seen when the headset is docked or switched off.
 const POWER_OFF: u8 = 5;
+/// How long the loop guard stands down, and the window it counts reverts in.
 pub const GUARD_MS: u64 = 60_000;
 const GUARD_REVERTS: usize = 3;
 
@@ -32,6 +32,12 @@ pub struct Device {
 pub struct Row {
     pub device: Device,
     pub voice: Option<String>,
+}
+
+impl Row {
+    pub fn is_a50(&self) -> bool {
+        usb_parts(&self.device.adapter).is_some_and(|(usb, _)| usb == A50_USB)
+    }
 }
 
 /// ("vid_xxxx&pid_xxxx", instance) for a USB adapter interface.
@@ -195,36 +201,6 @@ pub fn target<'a>(
         .filter(|(i, _)| !entries[*i].ignored)
         .min_by_key(|(i, _)| *i)
         .map(|(_, r)| r)
-}
-
-#[derive(Clone, Copy, Debug)]
-pub enum Move {
-    Up,
-    Down,
-    Top,
-}
-
-/// Reorder among the ranked (not ignored) entries of the same flow.
-pub fn shift(entries: &mut Vec<Entry>, index: usize, how: Move) {
-    if index >= entries.len() {
-        return;
-    }
-    let flow = entries[index].flow;
-    let peers: Vec<usize> = (0..entries.len())
-        .filter(|&i| entries[i].flow == flow && !entries[i].ignored)
-        .collect();
-    let Some(at) = peers.iter().position(|&i| i == index) else {
-        return;
-    };
-    match how {
-        Move::Up if at > 0 => entries.swap(index, peers[at - 1]),
-        Move::Down if at + 1 < peers.len() => entries.swap(index, peers[at + 1]),
-        Move::Top if at > 0 => {
-            let entry = entries.remove(index);
-            entries.insert(peers[0], entry);
-        }
-        _ => {}
-    }
 }
 
 /// Stops a tug of war: another program putting its own device back again and again.

@@ -3,7 +3,7 @@ name: Release
 on:
   push:
     branches: [main]
-    paths: ["src/**", "Cargo.toml", "Cargo.lock"]
+    paths: ["src/**", "ui/**", "capabilities/**", "icons/**", "build.rs", "tauri.conf.json", "Cargo.toml", "Cargo.lock"]
 permissions:
   contents: write
 jobs:
@@ -11,6 +11,17 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+      - run: npm ci
+        working-directory: ui
+      - run: npm test
+        working-directory: ui
+      - run: npm run build
+        working-directory: ui
       - run: cargo test --locked
       - run: cargo build --release --locked
       - shell: pwsh

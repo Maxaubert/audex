@@ -1,8 +1,10 @@
 # audiodeck-mini
 
 ## Build, test, release
-- Lint: `cargo fmt --check` and `cargo clippy --all-targets -- -D warnings`
-- Unit: `cargo test`
+- First: `npm ci` and `npm run build` in `ui/`. The exe contains `ui/dist`, so every cargo command needs it.
+- Lint: `npm run check` in `ui/`, `cargo fmt --check` and `cargo clippy --all-targets -- -D warnings`
+- Unit: `cargo test`, and `npm test` in `ui/`. `AUDIODECK_MENU_IMAGES=<folder> cargo test` also saves pictures of the tray menu.
+- Look at the window without the tray: `npm run dev` in `ui/` (`?docked`, `?few`, `?empty`, `?stopped`)
 - E2E: none. `audiodeck-mini.exe --list` prints what it would switch and changes nothing.
 - Build: `cargo build --release`   Artifact: `target/release/audiodeck-mini.exe`
 - Known failures to tolerate: none
@@ -13,4 +15,10 @@
 ## Rules
 - Never enumerate or open HID devices other than the A50 base (`vid_046d&pid_0b1c&mi_08`, found by path string).
 - Never send the base a query for message type `0x12`: the headset went silent on the PC after it (2026-12-19).
-- Spec: `docs/spec-and-plan.md`
+- The tray process must not load Tauri, WebView2 or Direct2D. The window (`--settings`) and the tray menu
+  (`--menu`) are short-lived processes of the same exe. Only the tray writes the config.
+- Device titles and icons come from `src/face.rs`; icon shapes from `ui/src/lib/icons.json`. Both are shared
+  by the window and the menu.
+- Moving things in the window: step them (30 per second) and never repaint a blur. An animated dash on the
+  cable took 78% of a core, the same look with moved dots about 15%.
+- Specs: `docs/spec-and-plan.md` (tray), `docs/settings-window-spec.md` (window and menu)
