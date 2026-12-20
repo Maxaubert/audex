@@ -7,6 +7,7 @@ Max's picks, made on the mockup pages. Dark is the default (Max, 2026-12-20).
 | Cut out | 2026-12-20, mockup 31c | Black paper cutout scene. Cards and cables are holes with bright paper underneath. Bricolage Grotesque. |
 | Hologram foil | 2026-12-20, mockup 28d | Aurora neon scene. Foil edges, the device in use is all foil. Tektur. |
 | Storybook | 2026-12-20, mockup 29a | Dusk paper cutout scene. Cream cards, stitched yarn cables. Young Serif and Nunito. |
+| Comic book | 2026-12-20, mockup 8 of `sixth-theme.html` | Printed page with rays and dots that swell under the pointer. White and solid cards with thick ink. Bangers and Comic Neue. The page stands still when the pointer does. |
 | Dark | 2026-12-20, mix `ACKC-AACC-CBBA-AAAA` | See below. |
 | Light | 2026-12-20, mix `AAED-DAAC-BBGC-ACAA` | See below. |
 

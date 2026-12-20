@@ -1,7 +1,7 @@
 // Northern lights that bend away from the pointer. From the aurora effect in UI Lexicon.
-import { HIGH, WIDE, ease, type Scene } from './scene';
+import { HIGH, ease, type Scene } from './scene';
+import { shader } from './shader';
 
-const VERTEX = 'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}';
 const FRAGMENT = `precision highp float;
 uniform vec2 res,ptr;
 uniform float flow,energy;
@@ -29,57 +29,20 @@ void main(){
   gl_FragColor=vec4(c,1.);
 }`;
 
-/** Null when the PC cannot draw it; the theme's plain background then stays. */
 export function aurora(host: HTMLElement): Scene | null {
-  const canvas = document.createElement('canvas');
   // Soft by nature, so half the size is enough.
-  [canvas.width, canvas.height] = [WIDE / 2, HIGH / 2];
-  const gl = canvas.getContext('webgl', { alpha: false, antialias: false, depth: false });
-  if (!gl) return null;
-
-  const program = gl.createProgram();
-  for (const [kind, text] of [
-    [gl.VERTEX_SHADER, VERTEX],
-    [gl.FRAGMENT_SHADER, FRAGMENT],
-  ] as const) {
-    const shader = gl.createShader(kind);
-    if (!shader) return null;
-    gl.shaderSource(shader, text);
-    gl.compileShader(shader);
-    gl.attachShader(program, shader);
-  }
-  gl.linkProgram(program);
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return null;
-  gl.useProgram(program);
-  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
-  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-  const corner = gl.getAttribLocation(program, 'a');
-  gl.enableVertexAttribArray(corner);
-  gl.vertexAttribPointer(corner, 2, gl.FLOAT, false, 0, 0);
-  const at = (name: string) => gl.getUniformLocation(program, name);
-  const [ptr, time, power] = [at('ptr'), at('flow'), at('energy')];
-  gl.uniform2f(at('res'), canvas.width, canvas.height);
-  host.append(canvas);
-
+  const sky = shader(host, FRAGMENT, 0.5, 33);
+  if (!sky) return null;
   let [flow, energy, x, y] = [2, 0, 0.9, 0.5];
-  // The graphics driver restarted: show the plain background.
-  canvas.addEventListener('webglcontextlost', () => canvas.remove());
   return {
-    pause: 33,
+    pause: sky.pause,
+    stop: sky.stop,
     step(dt, pointer) {
       flow += dt * 0.55;
       energy += ((pointer.over ? 1 : 0) - energy) * ease(dt, 4);
       x += (pointer.x / HIGH - x) * ease(dt, 5);
       y += (1 - pointer.y / HIGH - y) * ease(dt, 5);
-      gl.uniform2f(ptr, x, y);
-      gl.uniform1f(time, flow);
-      gl.uniform1f(power, energy);
-      gl.drawArrays(gl.TRIANGLES, 0, 3);
-      return !gl.isContextLost();
-    },
-    stop() {
-      canvas.remove();
-      gl.getExtension('WEBGL_lose_context')?.loseContext();
+      return sky.draw(x, y, energy, flow);
     },
   };
 }

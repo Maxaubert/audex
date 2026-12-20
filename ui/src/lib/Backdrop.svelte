@@ -1,5 +1,6 @@
 <script lang="ts">
   import { aurora } from './scenes/aurora';
+  import { comic } from './scenes/comic';
   import { BLACK, DUSK, paper } from './scenes/paper';
   import { HIGH, WIDE, type Scene } from './scenes/scene';
   import type { Theme } from './tray';
@@ -10,6 +11,7 @@
     cutout: (host) => paper(host, BLACK),
     foil: aurora,
     storybook: (host) => paper(host, DUSK),
+    comic,
   };
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 

@@ -31,6 +31,8 @@ pub enum Scene {
         hills: [[u32; 3]; 4],
     },
     Lights,
+    /// Rays and printed dots.
+    Print,
 }
 
 /// The card of the device in use.
@@ -41,6 +43,7 @@ pub enum Plate {
     CutOut,
     Foil,
     Paper,
+    Ink,
 }
 
 /// The line in the middle of the cable.
@@ -81,6 +84,8 @@ pub struct Look {
     pub under: Option<(u32, f32)>,
     /// The branch to the next device: colour, width, dotted.
     pub branch: (u32, f32, bool),
+    /// Its edge: colour, strength, how much wider.
+    pub rim: Option<(u32, f32, f32)>,
     /// The light that runs along the cable.
     pub light: u32,
     /// Edge, fill and dot of the start of the cable; none is the lane's colour.
@@ -90,6 +95,8 @@ pub struct Look {
     pub sign: (Option<u32>, Option<u32>, u32, f32),
     /// The buttons are this colour, very thin.
     pub button: u32,
+    /// Under that, for a background that would show through the words.
+    pub paper: Option<u32>,
     pub quit: u32,
 }
 
@@ -123,6 +130,13 @@ const STORY_FILES: &[&[u8]] = &[
     font_file!("nunito/files/nunito-latin-800-normal.woff2"),
 ];
 
+const BANGERS: PCWSTR = w!("Bangers");
+const COMIC: PCWSTR = w!("Comic Neue");
+const COMIC_FILES: &[&[u8]] = &[
+    font_file!("bangers/files/bangers-latin-400-normal.woff2"),
+    font_file!("comic-neue/files/comic-neue-latin-700-normal.woff2"),
+];
+
 const REGULAR: DWRITE_FONT_WEIGHT = DWRITE_FONT_WEIGHT_NORMAL;
 const MEDIUM: DWRITE_FONT_WEIGHT = DWRITE_FONT_WEIGHT_MEDIUM;
 const SEMI: DWRITE_FONT_WEIGHT = DWRITE_FONT_WEIGHT_SEMI_BOLD;
@@ -152,10 +166,12 @@ const DARK: Look = Look {
     glow: true,
     under: None,
     branch: (0x4a4a56, 2.6, true),
+    rim: None,
     light: 0xffffff,
     hub: [None, Some(0x000000), None],
     sign: (None, None, 0x9c9ca7, 4.0),
     button: 0xffffff,
+    paper: None,
     quit: 0xff8f8f,
 };
 
@@ -212,6 +228,8 @@ const CUTOUT: Look = Look {
     glow: false,
     under: Some((0x000000, 5.0)),
     branch: (0x000000, 6.0, false),
+    // Thin and light, so a black groove shows on black paper.
+    rim: Some((0xffffff, 0.14, 1.6)),
     light: 0x0c0710,
     hub: [Some(0x000000), None, Some(0x000000)],
     sign: (Some(0x1c1a26), None, 0xf4f1f8, 5.0),
@@ -283,6 +301,43 @@ const STORYBOOK: Look = Look {
     ..DARK
 };
 
+const COMIC_BOOK: Look = Look {
+    files: COMIC_FILES,
+    heading: Font {
+        spacing: 0.8,
+        ..font(BANGERS, REGULAR, 23.0)
+    },
+    title: Font {
+        spacing: 0.5,
+        ..font(BANGERS, REGULAR, 18.0)
+    },
+    label: font(COMIC, BOLD, 13.0),
+    small: font(COMIC, BOLD, 12.0),
+    body: [0xffd51a; 3],
+    scene: Scene::Print,
+    text: 0x15120f,
+    dim: 0x15120f,
+    sound: 0xe8202f,
+    mic: 0x0b84dd,
+    plate: Plate::Ink,
+    corner: 4.0,
+    ink: 0xffffff,
+    words: Some(0xffffff),
+    empty: 0xd9d2c2,
+    cable: 6.0,
+    core: Core::Light,
+    glow: false,
+    under: Some((0x15120f, 5.0)),
+    branch: (0xffffff, 5.0, false),
+    rim: Some((0x15120f, 1.0, 5.0)),
+    hub: [Some(0x15120f), Some(0xffffff), None],
+    sign: (Some(0xffffff), Some(0x15120f), 0x15120f, 8.0),
+    button: 0x15120f,
+    paper: Some(0xffffff),
+    quit: 0xb00d1b,
+    ..DARK
+};
+
 pub fn look(theme: Theme) -> &'static Look {
     match theme {
         Theme::Dark => &DARK,
@@ -290,5 +345,6 @@ pub fn look(theme: Theme) -> &'static Look {
         Theme::Cutout => &CUTOUT,
         Theme::Foil => &FOIL,
         Theme::Storybook => &STORYBOOK,
+        Theme::Comic => &COMIC_BOOK,
     }
 }

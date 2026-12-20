@@ -6,16 +6,16 @@ and uses as little of the PC as it can.
 - The top device in your list that is available is always the default.
 - An Astro A50 counts as gone when it is on its base or switched off.
 - A headset with Game and Voice outputs is one device: Game plays sound, Voice takes calls.
-- Five themes: Dark, Light, Cut out, Hologram foil and Storybook.
+- Six themes: Dark, Light, Cut out, Hologram foil, Storybook and Comic book.
 - The settings window and the tray menu use memory only while they are open.
 
 ![The settings window](docs/images/window.png)
 
 <img src="docs/images/menu.png" alt="The tray menu" width="360">
 
-The other four themes:
+All six themes:
 
-![Light, Cut out, Hologram foil and Storybook](docs/images/themes.webp)
+![Dark, Light, Cut out, Hologram foil, Storybook and Comic book](docs/images/themes.webp)
 
 ## Use
 

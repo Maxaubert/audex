@@ -9,7 +9,7 @@ export type Flow = 'Output' | 'Mic';
 export type State = 'live' | 'next' | 'ready' | 'away' | 'gone';
 
 /** In the order the window offers them; the first is the default. */
-export const THEMES = ['dark', 'light', 'cutout', 'foil', 'storybook'] as const;
+export const THEMES = ['dark', 'light', 'cutout', 'foil', 'storybook', 'comic'] as const;
 export type Theme = (typeof THEMES)[number];
 
 /** How a device is shown. Made in src/face.rs, so the tray menu shows the same. */

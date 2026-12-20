@@ -75,6 +75,7 @@ fn colour(theme: panel::Theme) -> tauri::window::Color {
         Light => (255, 255, 255),
         Cutout | Foil => (8, 8, 13),
         Storybook => (59, 31, 94),
+        Comic => (255, 213, 26),
     };
     tauri::window::Color(r, g, b, 255)
 }
