@@ -69,8 +69,7 @@
     items.map((item, i) => ({
       item,
       at: place(item, i),
-      note: note(item, i < live, headset),
-      passed: i < live,
+      note: note(item, headset),
     })),
   );
 
@@ -238,10 +237,10 @@
         </span>
       {/each}
 
-      {#each modules as { item, at, note, passed }, i (item.key)}
+      {#each modules as { item, at, note }, i (item.key)}
         <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
         <div
-          class={['module', item.state, { passed, dragging: drag?.key === item.key }]}
+          class={['module', item.state, { dragging: drag?.key === item.key }]}
           style:transform="translate3d({at.x}px, {at.y}px, 0)"
           role="group"
           tabindex="0"
@@ -266,7 +265,8 @@
               <b>{item.title}</b>
               {#if item.detail && item.title.length < 16}<small>{item.detail}</small>{/if}
             </div>
-            <div class="note">{note}</div>
+            <!-- Not connected: the grey says it; the words are in the label. -->
+            {#if item.state !== 'gone'}<div class="note">{note}</div>{/if}
             {#if item.state === 'live' && !still}<div class="beam"><i></i></div>{/if}
           </div>
         </div>
@@ -518,8 +518,7 @@
     color: #8fa2b7;
   }
   .note {
-    /* The longest one needs a little more than the space inside the plate. */
-    margin: 2px -5px 0;
+    margin-top: 2px;
     white-space: nowrap;
     font-size: 11.5px;
     font-weight: 600;
@@ -561,9 +560,16 @@
   .away .name {
     color: #93a3b5;
   }
-  .passed.gone .note,
-  .passed.away .note {
-    color: #ffb454;
+  .gone .icon {
+    /* No line of text below, so the rest sits in the middle. */
+    margin-top: 7px;
+  }
+  .gone .top {
+    opacity: 0.7;
+  }
+  .gone:hover .top,
+  .gone:focus-within .top {
+    opacity: 1;
   }
 
   /* A light that circles the module in use. */
