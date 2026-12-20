@@ -15,7 +15,7 @@ use windows::core::{PCWSTR, w};
 
 /// The page in ui/ is drawn for exactly this size.
 const WIDTH: f64 = 960.0;
-const HEIGHT: f64 = 640.0;
+const HEIGHT: f64 = 528.0;
 
 fn tray_window() -> Option<HWND> {
     // SAFETY: constant class name.

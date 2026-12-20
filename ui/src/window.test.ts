@@ -65,8 +65,13 @@ describe('the window', () => {
     const tv = 'LG (NVIDIA High Definition Audio)';
     await fireEvent.click(within(within(sound).getByTitle(tv)).getByText('ignore'));
     await waitFor(() => expect(names(sound)).not.toContain(tv));
+    const drawer = screen.getByRole('button', { name: 'Ignored devices' });
+    await fireEvent.click(drawer);
+    expect(drawer.getAttribute('aria-expanded')).toBe('true');
     await fireEvent.click(await screen.findByLabelText(`Put back ${tv}`));
     await waitFor(() => expect(names(sound)).toContain(tv));
+    await fireEvent.keyDown(window, { key: 'Escape' });
+    expect(drawer.getAttribute('aria-expanded')).toBe('false');
   });
 
   it('offers forget only for devices that are not connected', async () => {

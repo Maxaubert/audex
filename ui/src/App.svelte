@@ -1,9 +1,8 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import Glyph from './lib/Glyph.svelte';
+  import Ignored from './lib/Ignored.svelte';
   import Lane from './lib/Lane.svelte';
   import type { Command, Flow, Link, Status } from './lib/tray';
-  import { wheel } from './lib/wheel';
 
   let { link }: { link: Link } = $props();
 
@@ -56,14 +55,17 @@
   }
 
   const lanes = [
-    { flow: 'Output', at: 'sound', title: 'Sound', outlet: 'Playing on', bin: 'Ignored sound' },
-    { flow: 'Mic', at: 'mic', title: 'Mic', outlet: 'Hearing from', bin: 'Ignored mic' },
+    { flow: 'Output', at: 'sound', title: 'Sound', outlet: 'Playing on' },
+    { flow: 'Mic', at: 'mic', title: 'Mic', outlet: 'Hearing from' },
   ] as const satisfies { flow: Flow; [key: string]: string }[];
 
-  const bins = $derived(
-    lanes.map((l) => ({ ...l, ignored: status?.[l.at].items.filter((i) => i.ignored) ?? [] })),
+  const ignored = $derived(
+    lanes.map(({ flow, at, title }) => ({
+      flow,
+      title,
+      items: status?.[at].items.filter((i) => i.ignored) ?? [],
+    })),
   );
-
 </script>
 
 <svelte:window
@@ -91,6 +93,10 @@
       >
         Start with Windows<i></i>
       </button>
+      <Ignored
+        groups={ignored}
+        back={(flow, key) => send({ do: 'ignore', flow, key, on: false })}
+      />
       <button type="button" class="frame" aria-label="Minimize" onclick={link.minimize}>
         <svg viewBox="0 0 12 12"><path d="M2 6h8" /></svg>
       </button>
@@ -112,31 +118,6 @@
         forget={(key) => send({ do: 'forget', flow: l.flow, key })}
       />
     {/each}
-
-    <footer>
-      <div class="panel bins">
-        {#each bins as l (l.flow)}
-          <h3>{l.bin}</h3>
-          <div class="bin" {@attach wheel}>
-            {#each l.ignored as item (item.key)}
-              <span class="chip" title={item.name}>
-                <span class="small"><Glyph name={item.icon} /></span>
-                {item.title}
-                <button
-                  type="button"
-                  aria-label="Put back {item.name}"
-                  onclick={() => send({ do: 'ignore', flow: l.flow, key: item.key, on: false })}
-                >
-                  Put back
-                </button>
-              </span>
-            {:else}
-              <span class="none">Nothing ignored</span>
-            {/each}
-          </div>
-        {/each}
-      </div>
-    </footer>
   {/if}
 </main>
 
@@ -144,7 +125,9 @@
   main {
     position: relative;
     width: 960px;
-    height: 640px;
+    height: 528px;
+    /* The closed drawer waits outside. */
+    overflow: clip;
     background:
       radial-gradient(circle, #000 0 2.2px, #7896b429 2.8px, transparent 3.4px) 0 0/22px 22px,
       radial-gradient(700px 300px at 50% 0, #3c5a8238, transparent),
@@ -252,77 +235,5 @@
     stroke: currentColor;
     stroke-width: 1.3;
     stroke-linecap: round;
-  }
-
-  footer {
-    position: absolute;
-    left: 28px;
-    right: 28px;
-    bottom: 18px;
-    display: grid;
-    height: 100px;
-  }
-  .panel {
-    min-width: 0;
-    border: 1px solid #2a3542;
-    border-radius: 10px;
-    background: #0c1117;
-    box-shadow: inset 0 2px 10px #0009;
-  }
-  .bins {
-    display: grid;
-    grid-template-columns: auto 1fr;
-    gap: 8px 16px;
-    align-content: center;
-    align-items: center;
-    padding: 0 18px;
-  }
-  h3 {
-    font: 600 11px var(--mono);
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: #8fa2b7;
-  }
-  .bin {
-    display: flex;
-    gap: 8px;
-    min-width: 0;
-    overflow-x: auto;
-    scrollbar-width: none;
-    align-items: center;
-    height: 32px;
-    /* The space at the end lets the last one scroll clear of the fade. */
-    padding-right: 28px;
-    mask: linear-gradient(90deg, #000 calc(100% - 28px), transparent);
-  }
-  .chip {
-    display: inline-flex;
-    flex: none;
-    align-items: center;
-    gap: 7px;
-    height: 30px;
-    padding: 0 6px 0 10px;
-    border: 1px dashed #56677a;
-    border-radius: 6px;
-    font-size: 12px;
-  }
-  .small {
-    width: 15px;
-    height: 15px;
-  }
-  .chip button {
-    padding: 3px 8px;
-    border-radius: 4px;
-    font-size: 11px;
-    font-weight: 700;
-    color: #0a0d13;
-    background: #e8f6ff;
-  }
-  .chip button:hover {
-    background: #39d98a;
-  }
-  .none {
-    font-size: 12px;
-    color: #8fa2b7;
   }
 </style>
