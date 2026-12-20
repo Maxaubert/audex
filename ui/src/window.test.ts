@@ -85,7 +85,7 @@ describe('the window', () => {
     link.dock(true);
     await screen.findByText('Headset on the dock');
     const sound = await lane('Sound');
-    within(sound).getByText('Skipped: on the dock');
+    within(sound).getByText('On the dock');
     expect(within(sound).getByText('In use now').closest('[title]')!.getAttribute('title')).toBe(
       'LG (NVIDIA High Definition Audio)',
     );
@@ -148,8 +148,8 @@ describe('a press without a move', () => {
 describe('notes', () => {
   it('says why a device is skipped', () => {
     const item = { ...example().mic.items[0]!, state: 'away' as const };
-    expect(note(item, true, 'docked')).toBe('Skipped: on the dock');
-    expect(note(item, false, 'off')).toBe('Switched off');
+    expect(note(item, 'docked')).toBe('On the dock');
+    expect(note(item, 'off')).toBe('Switched off');
   });
 });
 
