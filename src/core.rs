@@ -5,8 +5,6 @@ use serde_json::Value;
 
 pub const A50_USB: &str = "vid_046d&pid_0b1c";
 
-/// The message type 0x12 value seen when the headset is docked or switched off.
-const POWER_OFF: u8 = 5;
 /// How long the loop guard stands down, and the window it counts reverts in.
 pub const GUARD_MS: u64 = 60_000;
 const GUARD_REVERTS: usize = 3;
@@ -244,25 +242,19 @@ impl Guard {
 /// What the A50 base has told us. None means not heard yet.
 #[derive(Clone, Copy, Default, PartialEq, Eq, Debug)]
 pub struct Headset {
+    /// It is charging. A headset that lies badly on its base reads false.
     pub docked: Option<bool>,
-    /// Message type 0x12. 5 means off or docked; 0, 1 and 2 were all seen while it was on.
+    /// Message type 0x12, for the log only. 5 means off, on the base or not; 0, 1 and 2 were
+    /// all seen while it was on.
     pub state: Option<u8>,
 }
 
 impl Headset {
-    /// What is still known when the base stops answering (unplugged or asleep). It cannot
-    /// be asked later whether the headset is switched off, so that is kept.
-    pub fn after_outage(&self) -> Self {
-        let off = self.docked != Some(true) && self.away();
-        Self {
-            docked: None,
-            state: if off { self.state } else { None },
-        }
-    }
-
     /// Unknown counts as present, so a silent base never takes the headset away.
+    /// Switched off or asleep is not away: the switch to the next device is how the user
+    /// knows that the headset really charges.
     pub fn away(&self) -> bool {
-        self.docked == Some(true) || self.state == Some(POWER_OFF)
+        self.docked == Some(true)
     }
 
     /// Read one input report. True when something changed.
@@ -274,12 +266,7 @@ impl Headset {
         let before = *self;
         match frame[4] {
             0x06 if frame[2] >= 6 => {
-                let docked = frame[8] != 0;
-                // Lifted off: forget "off", in case the message saying so was missed.
-                if self.docked == Some(true) && !docked {
-                    self.state = None;
-                }
-                self.docked = Some(docked);
+                self.docked = Some(frame[8] != 0);
             }
             0x12 if frame[2] >= 4 => self.state = Some(frame[6]),
             _ => {}

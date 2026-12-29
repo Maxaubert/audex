@@ -171,18 +171,30 @@ fn follows_captured_dock_and_lift_frames() {
     assert!(!h.away());
 }
 
+/// On 2026-12-29 it was off for a night and not charging, and the sound went to the TV anyway.
 #[test]
-fn power_off_counts_as_away_and_an_ack_changes_nothing() {
+fn only_charging_counts_as_away() {
     let mut h = Headset::default();
+    h.apply(&frame(&[0x02, 0x0c, 0x06, 0, 0x06, 0, 0x14, 0x14, 0x00]));
     assert!(h.apply(&frame(&[0x02, 0x0c, 0x04, 0, 0x12, 0, 0x05])));
+    assert!(!h.away());
+    h.apply(&frame(&[0x02, 0x0c, 0x06, 0, 0x06, 0, 0x14, 0x14, 0x01]));
     assert!(h.away());
+    // The contact is lost while the headset stays off.
+    h.apply(&frame(&[0x02, 0x0c, 0x06, 0, 0x06, 0, 0x14, 0x14, 0x00]));
+    assert!(!h.away());
+}
+
+#[test]
+fn an_ack_changes_nothing() {
+    let mut h = Headset::default();
+    h.apply(&frame(&[0x02, 0x0c, 0x04, 0, 0x12, 0, 0x05]));
     assert!(!h.apply(&frame(&[0x02, 0x0c, 0x03, 0, 0x12, 0x0c])));
-    assert!(h.away());
 }
 
 #[test]
 fn other_state_values_leave_the_headset_in_place() {
-    for value in [0, 1, 2] {
+    for value in [0, 1, 2, 5] {
         let mut h = Headset::default();
         h.apply(&frame(&[0x02, 0x0c, 0x04, 0, 0x12, 0, value]));
         assert!(!h.away(), "{value}");
@@ -243,28 +255,4 @@ fn the_current_default_is_listed_first() {
     let mut rows = fold(vec![out("m", "Monitor"), out("h", "Headset")]);
     defaults_first(&mut rows, &["h".to_string()]);
     assert_eq!(rows[0].device.id, "h");
-}
-
-#[test]
-fn lifting_off_clears_a_missed_off_message() {
-    let mut h = Headset::default();
-    h.apply(&frame(&[0x02, 0x0c, 0x04, 0, 0x12, 0, 0x05]));
-    h.apply(&frame(&[0x02, 0x0c, 0x06, 0, 0x06, 0, 0x5c, 0x5f, 0x01]));
-    h.apply(&frame(&[0x02, 0x0c, 0x06, 0, 0x06, 0, 0x5c, 0x5f, 0x00]));
-    assert!(!h.away());
-}
-
-#[test]
-fn only_a_switched_off_headset_is_remembered_when_the_base_stops_answering() {
-    let headset = |docked, state| Headset { docked, state };
-    let off = headset(Some(false), Some(5));
-    assert!(off.after_outage().away());
-    assert_eq!(off.after_outage().after_outage(), off.after_outage());
-    for other in [
-        headset(Some(true), Some(5)),
-        headset(Some(false), Some(0)),
-        headset(Some(false), None),
-    ] {
-        assert_eq!(other.after_outage(), Headset::default());
-    }
 }

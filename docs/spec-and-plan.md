@@ -14,7 +14,7 @@ Switch speakers and microphone by priority, and use as little of the PC as possi
 - Rust, tray menu only, no web view. One exe. **Changed in 0.2.0:** a settings window and a drawn tray menu, see
   [settings-window-spec.md](settings-window-spec.md).
 - Ranks speakers and microphones. The top available device always wins. Sets the main and the calls device.
-- Astro A50 counts as gone when it is docked or switched off.
+- Astro A50 counts as gone only when it is charging on its base (until 0.5.0 also when it was switched off).
 - One row per headset: the Game output stands for it, the Voice output gets the calls device (same as
   AudioDeck PR #68).
 - Extras: start with Windows, ignore a device. No pause, popups, equalizer or renaming.
@@ -56,9 +56,13 @@ Switch speakers and microphone by priority, and use as little of the PC as possi
 | Power off (not docked) | `02-0C-04-00-12-00-05` |
 | Power on | `02-0C-04-00-12-00-00`, then battery with `00` |
 
-- Byte 4 is the message type. `06` = battery: byte 8 is the dock flag, any non-zero value = docked.
+- Byte 4 is the message type. `06` = battery: byte 6 is the level in percent, byte 8 is the charge
+  flag, any non-zero value = charging (2026-12-29: the level rose from 16 to 20 in two minutes while it was `01`).
+- **Only the charge flag counts as away** (Max, 2026-12-29). Before, `12` = `05` (off) did too, so a headset
+  that was off but not charging also switched the sound to the TV and looked as if it charged: 40 hours in
+  10 days of log, with two whole nights. Now the switch is the sign that it charges. A headset that is off keeps the sound.
 - `12`: byte 6 was `05` when docked or switched off, and `00`, `01` or `02` while the headset was on (a dry
-  run on 2026-12-19 read `02` while it was the device in use). Only `05` counts as away. Not documented.
+  run on 2026-12-19 read `02` while it was the device in use). For the log only. Not documented.
   **Never send a query for `12`:** the headset went silent on the PC after it was asked, twice.
 - Battery query: `02 0C 03 00 06 0C`, then zeros to 64 bytes.
 - State unknown (no answer): treat the headset as available, as AudioDeck does.
