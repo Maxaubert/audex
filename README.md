@@ -4,7 +4,7 @@ A tray app for Windows that switches speakers and microphone by priority. It doe
 and uses as little of the PC as it can.
 
 - The top device in your list that is available is always the default.
-- An Astro A50 counts as gone when it is on its base or switched off.
+- An Astro A50 counts as gone when it charges on its base. If the sound stays on the headset, it is not charging.
 - A headset with Game and Voice outputs is one device: Game plays sound, Voice takes calls.
 - Six themes: Dark, Light, Cut out, Hologram foil, Storybook and Comic book.
 - The settings window and the tray menu use memory only while they are open.

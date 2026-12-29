@@ -31,7 +31,7 @@ Settings window (approved 2026-12-19):
 - Ignore a device, use it again, forget one that is gone
 - Start with Windows
 - What is in use now
-- A docked or switched off A50 is greyed out like any unavailable device. The window and menu say nothing
+- A charging A50 is greyed out like any unavailable device. The window and menu say nothing
   about the dock: it is special to one headset (Max, 2026-12-20).
 - Built with Tauri and Svelte. Fonts are inside the app. No network use.
 

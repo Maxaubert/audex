@@ -17,7 +17,7 @@ pub enum State {
     /// Takes over if the one in use goes away.
     Next,
     Ready,
-    /// Connected, but the headset is on its base or switched off.
+    /// Connected, but the headset is charging on its base.
     Away,
     /// Not connected.
     Gone,
